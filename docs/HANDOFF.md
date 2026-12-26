@@ -65,3 +65,11 @@ node tools/preview.mjs
 - 實機 iOS Safari / Android Chrome 主畫面安裝與 Siri／剪貼簿體驗待發布後實機抽測。
 - 轉正（移除 `Beta` 標記）前須依規範通過 5 角色黑盒假人驗貨（Persona QA）。
 - **下一步**：交由 **GH 發布員**單線執行 `gh repo create`（`peterkuo/svg-trace-vector`，public）、推送 `main`、啟用 Pages、線上驗收與投遞 `directory-queue`。
+
+## GitHub 發布紀錄（GH 發布員）
+- **發布時間**：2026-12-26T18:48:46.181Z
+- **GitHub 儲存庫**：https://github.com/peterkuo/svg-trace-vector（Public，分支 `main`）
+- **Pages 來源**：`main` 根目錄（`/`）
+- **正式網址**：https://peterkuo.github.io/svg-trace-vector/
+- **發布版號**：v001
+- **公關佇列**：已透過 `publish-app.mjs svg-trace-vector --sync --queue` 投遞至 `webApps` 待合批收錄。
