@@ -1,0 +1,5064 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#f4f2ec">
+  <meta name="description" content="Convert PNG, JPG logos and sketches into clean, editable SVG paths locally in your browser.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Vector Tracer">
+  <meta property="og:description" content="Pure-frontend bitmap to SVG vectorizer. Trace logos, line art, and sketches into smooth Bezier paths with zero uploads.">
+  <title>Vector Tracer</title>
+  <meta name="robots" content="noindex">
+  <style>
+:root {
+  --bg: #f4f2ec;
+  --surface: #fbfaf6;
+  --surface-2: #eae7de;
+  --ink: #1f2421;
+  --ink-soft: #59605b;
+  --accent: #2f5241;
+  --accent-hover: #244033;
+  --line: #d6d2c7;
+  --danger: #8c3b32;
+  --radius: 12px;
+  --tap-min: 44px;
+  --top-gap: 40px;
+  font: 100%/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+}
+@supports (height: 1svh) {
+  :root { --top-gap: clamp(16px, 3svh, 36px); }
+}
+@media (max-height: 500px) {
+  :root { --top-gap: 12px; }
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  padding: calc(env(safe-area-inset-top, 0px) + var(--top-gap))
+           max(14px, env(safe-area-inset-right))
+           max(16px, env(safe-area-inset-bottom))
+           max(14px, env(safe-area-inset-left));
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+button, select, input {
+  font: inherit;
+  color: inherit;
+}
+
+button, select, #offline {
+  touch-action: manipulation;
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.app-shell {
+  width: min(100%, 76rem);
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Header */
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+}
+
+.brand-group {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  min-width: 0;
+}
+
+#appTitle {
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+}
+
+#version {
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+  user-select: text;
+  white-space: nowrap;
+}
+
+.author-credit {
+  color: var(--ink-soft);
+}
+
+.icon-btn {
+  min-width: var(--tap-min);
+  min-height: var(--tap-min);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-weight: 600;
+  font-size: 1rem;
+  padding: 0 12px;
+}
+
+.icon-btn:hover { background: var(--surface-2); }
+.icon-btn:active { transform: scale(0.97); }
+
+/* Main Grid */
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 21rem;
+  gap: 16px;
+  align-items: start;
+}
+
+/* Stage Pane */
+.stage-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.stage-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.segmented {
+  display: inline-flex;
+  background: var(--surface-2);
+  padding: 3px;
+  border-radius: var(--radius);
+  gap: 2px;
+  border: 1px solid var(--line);
+}
+
+.seg-btn {
+  border: 0;
+  background: transparent;
+  padding: 6px 12px;
+  min-height: 38px;
+  border-radius: calc(var(--radius) - 3px);
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+
+.seg-btn.active {
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+.stage-meta-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.bg-swatches {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.swatch {
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+  border-radius: 7px;
+  border: 2px solid transparent;
+}
+
+.swatch.active {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--surface) inset;
+}
+
+.swatch-checker {
+  background-color: #efeee9;
+  background-image:
+    linear-gradient(45deg, #d7d4ca 25%, transparent 25%),
+    linear-gradient(-45deg, #d7d4ca 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #d7d4ca 75%),
+    linear-gradient(-45deg, transparent 75%, #d7d4ca 75%);
+  background-size: 10px 10px;
+  background-position: 0 0, 0 5px, 5px -5px, -5px 0;
+}
+
+.swatch-light { background: #ffffff; border-color: #cbc7bc; }
+.swatch-dark { background: #1d2220; }
+
+.zoom-group {
+  display: inline-flex;
+  align-items: center;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 2px;
+  gap: 2px;
+}
+
+.mini-btn {
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  min-height: 36px;
+  border: 0;
+  background: transparent;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+.mini-btn svg { width: 16px; height: 16px; }
+.mini-btn:hover { background: var(--surface); }
+
+.zoom-readout {
+  border: 0;
+  background: transparent;
+  min-width: 52px;
+  height: 36px;
+  padding: 0 6px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  border-radius: 8px;
+}
+
+.zoom-readout:hover { background: var(--surface); }
+
+/* Canvas Viewport */
+.canvas-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  min-height: 290px;
+  max-height: min(68dvh, 600px);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  overflow: auto;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 1px 3px rgba(31, 36, 33, 0.05);
+}
+
+.canvas-stage.bg-checker {
+  background-color: #efeee9;
+  background-image:
+    linear-gradient(45deg, #dfdcd3 25%, transparent 25%),
+    linear-gradient(-45deg, #dfdcd3 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #dfdcd3 75%),
+    linear-gradient(-45deg, transparent 75%, #dfdcd3 75%);
+  background-size: 20px 20px;
+  background-position: 0 0, 0 10px, 10px -10px, -10px 0;
+}
+.canvas-stage.bg-light { background: #ffffff; }
+.canvas-stage.bg-dark { background: #1d2220; }
+
+.stage-inner {
+  position: relative;
+  transform-origin: center center;
+  user-select: none;
+  flex-shrink: 0;
+}
+
+.stage-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.orig-layer {
+  image-rendering: auto;
+}
+
+.vec-layer svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  stroke: none;
+}
+
+.canvas-stage[data-view="outline"] .vec-layer svg path {
+  fill: none !important;
+  stroke: var(--accent) !important;
+  stroke-width: 1.5 !important;
+  vector-effect: non-scaling-stroke;
+}
+
+.canvas-stage.bg-dark[data-view="outline"] .vec-layer svg path {
+  stroke: #9bd1b5 !important;
+}
+
+.node-layer {
+  pointer-events: none;
+}
+
+.split-divider {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 2px;
+  background: var(--accent);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.7);
+  pointer-events: none;
+  transform: translateX(-1px);
+  display: none;
+}
+
+.canvas-stage[data-view="split"] .split-divider {
+  display: block;
+}
+
+.split-handle {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--accent);
+  border: 2px solid var(--accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+}
+
+.split-handle svg { width: 18px; height: 18px; }
+
+.split-range {
+  position: sticky;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: ew-resize;
+  z-index: 4;
+  display: none;
+  touch-action: pan-y;
+}
+
+.canvas-stage[data-view="split"] .split-range {
+  display: block;
+}
+
+.empty-notice {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(31, 36, 33, 0.88);
+  color: #fff;
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  z-index: 5;
+  white-space: nowrap;
+  max-width: 92%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.drop-overlay {
+  position: absolute;
+  inset: 10px;
+  border: 2px dashed var(--accent);
+  border-radius: 12px;
+  background: rgba(244, 242, 236, 0.92);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-weight: 600;
+  color: var(--accent);
+  z-index: 10;
+  pointer-events: none;
+}
+
+.drop-overlay svg { width: 32px; height: 32px; }
+
+/* Stage Footer */
+.stage-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.stats-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.stats-row .dot { opacity: 0.55; }
+
+.sample-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.sample-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--tap-min);
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  font-size: 0.88rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.sample-chip svg { width: 16px; height: 16px; }
+.sample-chip:hover { background: var(--surface-2); }
+.sample-chip.active {
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+  background: #e9efe9;
+}
+
+.upload-chip {
+  border-color: var(--ink-soft);
+  font-weight: 600;
+}
+
+/* Control Pane */
+.control-pane {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  box-shadow: 0 1px 3px rgba(31, 36, 33, 0.04);
+}
+
+.primary-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.btn-primary {
+  width: 100%;
+  min-height: 48px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+  font-size: 1rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 14px;
+}
+
+.btn-primary:hover { background: var(--accent-hover); }
+.btn-primary:active { transform: scale(0.985); }
+.btn-primary svg { width: 18px; height: 18px; }
+
+.secondary-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.btn-secondary {
+  min-height: var(--tap-min);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+  font-size: 0.9rem;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 10px;
+}
+
+.btn-secondary:hover { background: var(--surface-2); }
+.btn-secondary:active { transform: scale(0.98); }
+.btn-secondary svg { width: 16px; height: 16px; flex-shrink: 0; }
+
+.control-block {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--surface-2);
+}
+
+.mode-seg {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.mode-seg .seg-btn {
+  min-height: 40px;
+}
+
+.slider-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.slider-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.9rem;
+}
+
+.slider-head label {
+  font-weight: 500;
+}
+
+.slider-head output {
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-soft);
+  font-weight: 600;
+  min-width: 2.5ch;
+  text-align: end;
+}
+
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 32px;
+  background: transparent;
+  margin: 0;
+  cursor: pointer;
+}
+
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 5px;
+  border-radius: 999px;
+  background: var(--line);
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 2px solid var(--surface);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+  margin-top: -7.5px;
+}
+
+input[type="range"]::-moz-range-track {
+  height: 5px;
+  border-radius: 999px;
+  background: var(--line);
+}
+
+input[type="range"]::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 2px solid var(--surface);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+}
+
+input[type="range"]:disabled { opacity: 0.45; }
+
+.toggle-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.pill-btn {
+  min-height: 38px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--ink-soft);
+}
+
+.pill-btn.active {
+  border-color: var(--accent);
+  background: #e9efe9;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.color-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  padding: 3px;
+  cursor: pointer;
+}
+
+.color-chip input[type="color"] {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.palette-dots {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}
+
+.palette-dot {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 0, 0, 0.18);
+}
+
+/* Advanced Panel */
+.advanced-panel {
+  border-top: 1px solid var(--surface-2);
+  padding-top: 6px;
+}
+
+.advanced-panel summary {
+  min-height: var(--tap-min);
+  display: list-item;
+  align-content: center;
+  padding-block: 8px;
+  font-weight: 600;
+  font-size: 0.9rem;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
+.advanced-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 4px;
+}
+
+.adv-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.9rem;
+}
+
+.adv-row select {
+  min-height: var(--tap-min);
+  padding: 4px 8px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+}
+
+.pane-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-top: 1px solid var(--surface-2);
+  padding-top: 10px;
+  font-size: 0.8rem;
+  color: var(--ink-soft);
+}
+
+.privacy-note {
+  overflow-wrap: anywhere;
+}
+
+.reset-link {
+  border: 0;
+  background: transparent;
+  color: var(--danger);
+  font-weight: 600;
+  font-size: 0.85rem;
+  min-height: 36px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  white-space: nowrap;
+}
+
+.reset-link:hover { background: #f3e4e2; }
+
+/* Help Dialog */
+dialog {
+  color: var(--ink);
+  width: min(92vw, 30rem);
+  max-height: 86dvh;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+  padding: 20px;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.22);
+}
+
+dialog::backdrop { background: rgba(31, 36, 33, 0.36); }
+
+.dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.dialog-head h2 { margin: 0; font-size: 1.2rem; }
+.dialog-head button {
+  min-width: var(--tap-min);
+  min-height: var(--tap-min);
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  font-size: 1.4rem;
+}
+
+.lang-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--surface-2);
+  margin-bottom: 12px;
+}
+
+#language {
+  min-width: max(7.4rem, 128px);
+  min-height: var(--tap-min);
+  white-space: nowrap;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+  padding: 6px 10px;
+}
+
+.help-section p {
+  margin: 0 0 10px;
+  font-size: 0.94rem;
+  line-height: 1.55;
+}
+
+dialog h3 { margin: 14px 0 4px; font-size: 0.98rem; }
+dialog p { margin: 4px 0 10px; font-size: 0.92rem; }
+
+#update[hidden] { display: none; }
+#update {
+  max-width: 100%;
+  min-height: var(--tap-min);
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--surface-2);
+  font-weight: 600;
+}
+#update:disabled { opacity: 0.6; }
+#updateStatus:not(:empty) { display: block; margin-block: 6px; font-size: 0.9rem; }
+
+#offline {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+  min-height: var(--tap-min);
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  color: var(--ink);
+  text-decoration: none;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+#offline small { color: var(--ink-soft); font-weight: 500; }
+
+#versions {
+  margin-block: 14px;
+  border-block: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+#versions summary {
+  display: list-item;
+  margin: 0;
+  padding-block: 12px;
+  min-height: 46px;
+  font-weight: 600;
+  cursor: pointer;
+}
+#versions[open] { padding-bottom: 10px; }
+#versions p { margin: 6px 0 12px; font-size: 0.9rem; }
+.current-version { font-weight: 600; font-size: 0.92rem; }
+#pastVersions { list-style: none; padding: 0; margin: 0; }
+#pastVersions li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+#pastVersions div { flex: 1 0 6rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+#pastVersions time { display: block; font-weight: 400; font-size: 0.85rem; color: var(--ink-soft); }
+#pastVersions a, #allVersions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface-2);
+  color: var(--ink);
+  text-decoration: none;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 10px;
+  min-width: 48px;
+  min-height: 44px;
+}
+#pastVersions span { display: flex; flex-wrap: wrap; gap: 6px; flex: 2 0 max-content; max-width: 100%; }
+#allVersions { width: 100%; margin-top: 6px; }
+
+footer {
+  border-top: 1px solid var(--line);
+  margin-top: 16px;
+  padding-top: 12px;
+  font-size: 0.9rem;
+}
+
+.footer-links {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.footer-links a {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  color: var(--accent);
+}
+
+pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.82rem; }
+
+/* Toast / Undo (Top Layer) */
+#toast {
+  position: fixed;
+  inset: auto auto calc(env(safe-area-inset-bottom, 0px) + 18px) 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--surface);
+  font-size: 0.92rem;
+  max-width: min(92vw, 26rem);
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.24);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.16s ease;
+}
+#toast:popover-open, #toast.show {
+  opacity: 1;
+  pointer-events: auto;
+}
+#toast:not(:popover-open):not(.show) {
+  display: none;
+}
+
+.toast-undo {
+  border: 0;
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 700;
+  font-size: 0.84rem;
+  padding: 5px 11px;
+  min-height: 30px;
+  border-radius: 999px;
+}
+
+/* Mobile Responsive (390x844 clean first screen!) */
+@media (max-width: 820px) {
+  .workspace {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .canvas-stage {
+    aspect-ratio: 1 / 1;
+    max-height: 46dvh;
+    min-height: 240px;
+  }
+
+  .stage-toolbar {
+    gap: 6px;
+  }
+
+  .seg-btn {
+    padding: 6px 9px;
+    font-size: 0.84rem;
+    min-height: 40px;
+  }
+
+  .swatch {
+    width: 26px;
+    height: 26px;
+    min-width: 26px;
+    min-height: 26px;
+  }
+
+  .control-pane {
+    padding: 14px;
+    gap: 12px;
+  }
+
+  .pill-btn, .sample-chip {
+    min-height: 44px;
+  }
+
+  .reset-link {
+    min-height: 44px;
+  }
+
+  .zoom-readout, .mini-btn {
+    min-height: 40px;
+  }
+
+  .mini-btn {
+    min-width: 36px;
+  }
+}
+
+@media (max-width: 420px) {
+  .stage-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .segmented {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    width: 100%;
+  }
+  .segmented.mode-seg {
+    grid-template-columns: 1fr 1fr;
+  }
+  .seg-btn {
+    padding: 6px 4px;
+    text-align: center;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .stage-meta-tools {
+    justify-content: space-between;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+</style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand-group">
+        <strong id="appTitle" data-text="appName">Vector Tracer</strong>
+        <small id="version" dir="ltr"><span id="versionCode"></span> · Beta <span class="author-credit">by TaiOne</span></small>
+      </div>
+      <div class="topbar-actions">
+        <button id="help" type="button" class="icon-btn" aria-label="Help" aria-haspopup="dialog">?</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <!-- Viewport / Stage -->
+      <section class="stage-pane" aria-label="Preview">
+        <div class="stage-toolbar">
+          <div class="segmented" role="tablist" aria-label="View mode">
+            <button id="viewSplit" type="button" class="seg-btn active" role="tab" aria-selected="true" data-view="split" data-text="viewSplit">Split</button>
+            <button id="viewVector" type="button" class="seg-btn" role="tab" aria-selected="false" data-view="vector" data-text="viewVector">Vector</button>
+            <button id="viewOriginal" type="button" class="seg-btn" role="tab" aria-selected="false" data-view="original" data-text="viewOriginal">Original</button>
+            <button id="viewOutline" type="button" class="seg-btn" role="tab" aria-selected="false" data-view="outline" data-text="viewOutline">Outline</button>
+          </div>
+          <div class="stage-meta-tools">
+            <div class="bg-swatches" role="group" aria-label="Backdrop">
+              <button id="bgChecker" type="button" class="swatch swatch-checker active" data-bg="checker" aria-label="Transparent backdrop" title="Transparent"></button>
+              <button id="bgLight" type="button" class="swatch swatch-light" data-bg="light" aria-label="Light backdrop" title="Light"></button>
+              <button id="bgDark" type="button" class="swatch swatch-dark" data-bg="dark" aria-label="Dark backdrop" title="Dark"></button>
+            </div>
+            <div class="zoom-group" dir="ltr">
+              <button id="zoomOut" type="button" class="mini-btn" aria-label="Zoom out">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>
+              </button>
+              <button id="zoomFit" type="button" class="zoom-readout" aria-label="Fit">100%</button>
+              <button id="zoomIn" type="button" class="mini-btn" aria-label="Zoom in">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div id="dropZone" class="canvas-stage bg-checker" tabindex="0">
+          <div id="stageInner" class="stage-inner">
+            <canvas id="origCanvas" class="stage-layer orig-layer"></canvas>
+            <div id="vecLayer" class="stage-layer vec-layer"></div>
+            <svg id="nodeLayer" class="stage-layer node-layer" hidden></svg>
+            <div id="splitDivider" class="split-divider" aria-hidden="true">
+              <span class="split-handle">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7l-5 5 5 5M15 7l5 5-5 5"/></svg>
+              </span>
+            </div>
+          </div>
+          <input id="splitRange" class="split-range" type="range" min="0" max="100" value="50" aria-label="Compare original and vector">
+          <div id="emptyNotice" class="empty-notice" data-text="emptySvg" hidden>No shapes detected. Adjust Threshold or Invert.</div>
+          <div id="dropOverlay" class="drop-overlay" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0l-5 5m5-5l5 5M4 17v2a1 1 0 001 1h14a1 1 0 001-1v-2"/></svg>
+            <span data-text="dropHint">Drop PNG, JPG or WebP, or paste</span>
+          </div>
+        </div>
+
+        <div class="stage-footer">
+          <div class="stats-row" id="statsRow" dir="ltr">
+            <span id="statPaths">0 paths</span>
+            <span class="dot" aria-hidden="true">·</span>
+            <span id="statNodes">0 nodes</span>
+            <span class="dot" aria-hidden="true">·</span>
+            <span id="statSize">0.0 KB</span>
+            <span class="dot" aria-hidden="true">·</span>
+            <span id="statTime">0 ms</span>
+          </div>
+          <div class="sample-strip">
+            <input id="fileInput" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp,image/svg+xml" hidden>
+            <button id="uploadBtn" type="button" class="sample-chip upload-chip">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4m0 0L8 8m4-4l4 4M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg>
+              <span data-text="upload">Upload</span>
+            </button>
+            <button id="sampleBotanical" type="button" class="sample-chip active" data-sample="botanical" data-text="sampleBotanical">Leaf Mark</button>
+            <button id="sampleSketch" type="button" class="sample-chip" data-sample="sketch" data-text="sampleSketch">Ink Sketch</button>
+            <button id="sampleBadge" type="button" class="sample-chip" data-sample="badge" data-text="sampleBadge">Monogram</button>
+            <button id="sampleMountain" type="button" class="sample-chip" data-sample="mountain" data-text="sampleMountain">Color Sticker</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Controls Panel -->
+      <aside class="control-pane" aria-label="Trace settings">
+        <div class="primary-actions">
+          <button id="downloadSvg" type="button" class="btn-primary">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v12m0 0l-4-4m4 4l4-4M4 18v1a1 1 0 001 1h14a1 1 0 001-1v-1"/></svg>
+            <span data-text="downloadSvg">Download SVG</span>
+          </button>
+          <div class="secondary-actions">
+            <button id="copySvg" type="button" class="btn-secondary">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a1 1 0 01-1-1V5a1 1 0 011-1h9a1 1 0 011 1v1"/></svg>
+              <span data-text="copySvg">Copy SVG</span>
+            </button>
+            <button id="shareBtn" type="button" class="btn-secondary">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12v7a1 1 0 001 1h14a1 1 0 001-1v-7M12 3v12m0-12l-4 4m4-4l4 4"/></svg>
+              <span data-text="shareBtn">Share</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="control-block">
+          <div class="segmented mode-seg" role="tablist" aria-label="Tracing mode">
+            <button id="modeMono" type="button" class="seg-btn active" role="tab" aria-selected="true" data-mode="mono" data-text="modeMono">B&amp;W</button>
+            <button id="modeColor" type="button" class="seg-btn" role="tab" aria-selected="false" data-mode="color" data-text="modeColor">Color</button>
+          </div>
+        </div>
+
+        <div id="monoControls" class="control-block">
+          <div class="slider-group">
+            <div class="slider-head">
+              <label for="thresholdSlider" data-text="threshold">Threshold</label>
+              <output id="thresholdVal" for="thresholdSlider" dir="ltr">128</output>
+            </div>
+            <input id="thresholdSlider" type="range" min="1" max="254" value="128">
+          </div>
+          <div class="toggle-row">
+            <button id="autoThresholdBtn" type="button" class="pill-btn active" aria-pressed="true" data-text="autoThreshold">Auto</button>
+            <button id="adaptiveBtn" type="button" class="pill-btn" aria-pressed="false" data-text="adaptiveThreshold">Photo Sketch</button>
+            <button id="invertBtn" type="button" class="pill-btn" aria-pressed="false" data-text="invert">Invert</button>
+            <label class="color-chip" title="Ink color">
+              <input id="fillColor" type="color" value="#1f2421" aria-label="Ink color">
+            </label>
+          </div>
+        </div>
+
+        <div id="colorControls" class="control-block" hidden>
+          <div class="slider-group">
+            <div class="slider-head">
+              <label for="colorsSlider" data-text="colors">Colors</label>
+              <output id="colorsVal" for="colorsSlider" dir="ltr">4</output>
+            </div>
+            <input id="colorsSlider" type="range" min="2" max="12" value="4">
+          </div>
+          <div class="toggle-row">
+            <button id="removeBgBtn" type="button" class="pill-btn active" aria-pressed="true" data-text="removeBg">Remove bg</button>
+            <div id="palettePreview" class="palette-dots" aria-label="Detected palette"></div>
+          </div>
+        </div>
+
+        <div class="control-block sliders-core">
+          <div class="slider-group">
+            <div class="slider-head">
+              <label for="smoothSlider" data-text="smoothness">Smoothness</label>
+              <output id="smoothVal" for="smoothSlider" dir="ltr">60</output>
+            </div>
+            <input id="smoothSlider" type="range" min="0" max="100" value="60">
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-head">
+              <label for="speckleSlider" data-text="speckle">Noise filter</label>
+              <output id="speckleVal" for="speckleSlider" dir="ltr">20</output>
+            </div>
+            <input id="speckleSlider" type="range" min="0" max="100" value="20">
+          </div>
+        </div>
+
+        <details id="advancedPanel" class="advanced-panel">
+          <summary data-text="advanced">Advanced</summary>
+          <div class="advanced-body">
+            <div class="slider-group">
+              <div class="slider-head">
+                <label for="cornerSlider" data-text="cornerSharpness">Corner sharpness</label>
+                <output id="cornerVal" for="cornerSlider" dir="ltr">55</output>
+              </div>
+              <input id="cornerSlider" type="range" min="0" max="100" value="55">
+            </div>
+            <div class="adv-row">
+              <label for="resolutionSelect" data-text="resolution">Working size</label>
+              <select id="resolutionSelect" dir="ltr">
+                <option value="512">512 px</option>
+                <option value="800" selected>800 px</option>
+                <option value="1200">1200 px</option>
+              </select>
+            </div>
+            <div class="toggle-row">
+              <button id="showNodesBtn" type="button" class="pill-btn" aria-pressed="false" data-text="showNodes">Show nodes</button>
+              <button id="precisionBtn" type="button" class="pill-btn active" aria-pressed="true" data-text="precision">Compact decimals</button>
+            </div>
+          </div>
+        </details>
+
+        <div class="pane-footer">
+          <span class="privacy-note" data-text="privacyBadge">100% local · Nothing uploaded</span>
+          <button id="resetBtn" type="button" class="reset-link" data-text="resetBtn">Reset</button>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <dialog aria-labelledby="guide">
+    <form method="dialog" class="dialog-head">
+      <h2 id="guide" data-text="help">Help</h2>
+      <button id="close" type="submit" aria-label="Close">×</button>
+    </form>
+    <div class="lang-row">
+      <label for="language" data-text="language">Language</label>
+      <select id="language" aria-label="Language"></select>
+    </div>
+    <div class="help-section">
+      <p id="helpTracing" data-rich="helpTracing"></p>
+      <p id="helpCompare" data-rich="helpCompare"></p>
+      <p id="helpShortcuts" data-rich="helpShortcuts"></p>
+      <p id="helpPrivacy" data-rich="helpPrivacy"></p>
+    </div>
+    <p data-text="fixedVersion"></p>
+    <footer>
+      <p data-text="author"></p>
+      <div class="footer-links">
+        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=svg-trace-vector&amp;v=v001&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
+        <a id="exploreMore" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="exploreMore" aria-label="Explore more apps by TaiOne (opens in a new tab)">Explore more apps by TaiOne ↗</a>
+        <details dir="ltr" lang="en"><summary>© 2026 TaiOne · MIT License</summary><pre>MIT License
+
+Copyright (c) 2026 TaiOne
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.</pre></details>
+      </div>
+    </footer>
+  </dialog>
+
+  <div id="toast" popover="manual" role="status" aria-live="polite">
+    <span id="toastMsg"></span>
+    <button id="toastUndo" type="button" class="toast-undo" data-text="undo" hidden>Undo</button>
+  </div>
+<script>
+const RELEASE = 'v001';
+</script>
+<script>
+'use strict';
+
+const messages = {
+  "en": {
+    "name": "English",
+    "appName": "Vector Tracer",
+    "appDesc": "Convert PNG, JPG logos and sketches into clean, editable SVG paths locally in your browser.",
+    "pastTitle": "Version history",
+    "pastCurrent": "Current version",
+    "pastHint": "Open a fixed version in a new tab with separate settings, or download its HTML file. Your current app stays unchanged.",
+    "openPast": "Open",
+    "savePast": "Download",
+    "pastAll": "Show all versions",
+    "pastLoading": "Loading…",
+    "pastEmpty": "No earlier versions available.",
+    "pastUnavailable": "Connect to the internet and reopen version history to retry.",
+    "language": "Language",
+    "auto": "Automatic",
+    "help": "Help",
+    "close": "Close",
+    "installApple": "In Safari, tap Share → Add to Home Screen → Add.",
+    "installAndroid": "In Chrome, open the ⋮ menu and choose Install or Add to Home screen. Follow the prompts.",
+    "download": "Download offline HTML",
+    "browserUpdates": "Your browser checks for updates when you open this page.",
+    "updates": "To update this installed app, select “Check for updates and install”. The new version takes effect next time you open it.",
+    "downloadHelp": "Save the current version as an offline HTML file. This does not update the installed app. Download again for a newer version.",
+    "fixedVersion": "The HTML file never updates itself, even online. Download it again for a newer version.",
+    "author": "TaiOne sounds like Taiwan. If these little tools make your day a bit easier, I hope they’ll bring Taiwan a little closer to your heart.",
+    "feedback": "Report issue / suggestion / wish",
+    "clear": "Clear",
+    "checkUpdate": "Check for updates and install",
+    "checking": "Checking…",
+    "latest": "Already up to date.",
+    "updated": "Update saved. It will apply next time you open the app.",
+    "updateFailed": "Update failed. Try again when online.",
+    "upload": "Upload",
+    "dropHint": "Drop PNG, JPG or WebP, or paste",
+    "sampleLabel": "Samples",
+    "sampleBotanical": "Leaf Mark",
+    "sampleSketch": "Ink Sketch",
+    "sampleBadge": "Monogram",
+    "sampleMountain": "Color Sticker",
+    "viewSplit": "Split",
+    "viewVector": "Vector",
+    "viewOriginal": "Original",
+    "viewOutline": "Outline",
+    "compareSlider": "Compare original and vector",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "zoomFit": "Fit",
+    "bgChecker": "Transparent backdrop",
+    "bgLight": "Light backdrop",
+    "bgDark": "Dark backdrop",
+    "modeMono": "B&W",
+    "modeColor": "Color",
+    "threshold": "Threshold",
+    "autoThreshold": "Auto",
+    "adaptiveThreshold": "Photo Sketch",
+    "invert": "Invert",
+    "inkColor": "Ink color",
+    "colors": "Colors",
+    "removeBg": "Remove bg",
+    "smoothness": "Smoothness",
+    "speckle": "Noise filter",
+    "advanced": "Advanced",
+    "cornerSharpness": "Corner sharpness",
+    "resolution": "Working size",
+    "showNodes": "Show nodes",
+    "precision": "Compact decimals",
+    "downloadSvg": "Download SVG",
+    "copySvg": "Copy SVG",
+    "shareBtn": "Share",
+    "resetBtn": "Reset",
+    "undo": "Undo",
+    "copied": "SVG copied.",
+    "downloaded": "SVG downloaded.",
+    "shared": "Shared.",
+    "shareCopied": "Recipe link copied.",
+    "shareTitle": "Vector Tracer recipe",
+    "resetDone": "Reset to defaults.",
+    "imageLoaded": "Image loaded locally.",
+    "imageFailed": "Could not read this file. Try PNG, JPG or WebP.",
+    "copyFailed": "Copy unavailable. Download the SVG instead.",
+    "emptySvg": "No shapes detected. Adjust Threshold or Invert.",
+    "statsPaths": "{n} paths",
+    "statsNodes": "{n} nodes",
+    "statsSize": "{s} KB",
+    "statsTime": "{ms} ms",
+    "privacyBadge": "100% local · Nothing uploaded",
+    "helpTracing": "Use **B&W** for logos and clean line art. Enable **Photo Sketch** for photographed paper drawings with shadows. Switch to **Color** for flat icons and stickers.",
+    "helpCompare": "Drag the **Split** handle to compare pixels against Bézier curves. Use **Outline** or turn on **Show nodes** in Advanced to inspect anchor geometry.",
+    "helpShortcuts": "Paste an image anytime with **Ctrl+V / ⌘V**. Save an offline copy with **Ctrl+S / ⌘S**. Press **?** for help or **Esc** to close.",
+    "helpPrivacy": "**Everything stays on your device.** Images are traced in your browser with pure JavaScript and never uploaded. Large photos are safely downscaled for mobile stability.",
+    "exploreMore": "Explore more apps by TaiOne ↗",
+    "exploreMoreLabel": "Explore more apps by TaiOne (opens in a new tab)"
+  },
+  "zh-TW": {
+    "name": "繁體中文",
+    "appName": "向量追蹤器",
+    "appDesc": "純前端將 PNG、JPG 標誌與線稿草圖轉為潔淨可編輯的 SVG 向量路徑，圖片不離開裝置。",
+    "pastTitle": "歷史版本",
+    "pastCurrent": "目前版本",
+    "pastHint": "開啟舊版會另開分頁，版本固定、設定分開保存，不影響目前版本。也可下載單檔 HTML。",
+    "openPast": "開啟",
+    "savePast": "下載",
+    "pastAll": "顯示全部版本",
+    "pastLoading": "載入中…",
+    "pastEmpty": "目前沒有可用的舊版。",
+    "pastUnavailable": "無法載入。請確認網路連線後重新展開歷史版本。",
+    "language": "語言",
+    "auto": "自動偵測",
+    "help": "使用說明",
+    "close": "關閉",
+    "installApple": "在 Safari 點「分享」→「加入主畫面」→「加入」。",
+    "installAndroid": "在 Chrome 點「⋮」，選擇「安裝」或「加到主畫面」，再依畫面提示操作。",
+    "download": "下載離線版 HTML",
+    "browserUpdates": "連網開啟或重新載入時，瀏覽器會自動檢查並套用新版。",
+    "updates": "主畫面版只在你按「檢查更新並安裝」時更新，下次開啟時生效。",
+    "downloadHelp": "另存目前版本為離線 HTML。下載不會更新主畫面版。要用新版，請更新後再下載。",
+    "fixedVersion": "離線 HTML 即使連網也不會自動更新。想用新版時，請重新下載。",
+    "author": "TaiOne，諧音「臺灣」。希望你喜歡這些小工具，也因此多喜歡臺灣一點。",
+    "feedback": "回報問題／建議／敲碗",
+    "clear": "清除",
+    "checkUpdate": "檢查更新並安裝",
+    "checking": "檢查中…",
+    "latest": "已是最新版。",
+    "updated": "新版已下載，下次開啟時生效。",
+    "updateFailed": "更新失敗，請確認連線後再試。",
+    "upload": "匯入圖片",
+    "dropHint": "拖放 PNG、JPG、WebP 或直接貼上",
+    "sampleLabel": "範例",
+    "sampleBotanical": "葉片標誌",
+    "sampleSketch": "手繪草圖",
+    "sampleBadge": "幾何徽章",
+    "sampleMountain": "彩色貼紙",
+    "viewSplit": "對照",
+    "viewVector": "向量",
+    "viewOriginal": "原圖",
+    "viewOutline": "線框",
+    "compareSlider": "拖曳比較原圖與向量",
+    "zoomIn": "放大",
+    "zoomOut": "縮小",
+    "zoomFit": "符合",
+    "bgChecker": "透明格底",
+    "bgLight": "淺色底",
+    "bgDark": "深色底",
+    "modeMono": "單色",
+    "modeColor": "彩色",
+    "threshold": "二值門檻",
+    "autoThreshold": "自動",
+    "adaptiveThreshold": "草圖補光",
+    "invert": "反相",
+    "inkColor": "填色",
+    "colors": "色彩數",
+    "removeBg": "自動去背",
+    "smoothness": "平滑度",
+    "speckle": "雜點過濾",
+    "advanced": "進階選項",
+    "cornerSharpness": "銳角保留",
+    "resolution": "運算解析度",
+    "showNodes": "顯示節點",
+    "precision": "精簡小數",
+    "downloadSvg": "下載 SVG",
+    "copySvg": "複製 SVG",
+    "shareBtn": "分享",
+    "resetBtn": "重設",
+    "undo": "復原",
+    "copied": "已複製 SVG 原始碼。",
+    "downloaded": "已下載 SVG 檔案。",
+    "shared": "已分享。",
+    "shareCopied": "已複製追蹤參數連結。",
+    "shareTitle": "向量追蹤器參數配方",
+    "resetDone": "已重設為預設值。",
+    "imageLoaded": "已於本機載入圖片。",
+    "imageFailed": "無法讀取此檔案，請改用 PNG、JPG 或 WebP。",
+    "copyFailed": "無法複製，請改用「下載 SVG」。",
+    "emptySvg": "未偵測到圖形，請調整門檻或開啟反相。",
+    "statsPaths": "{n} 路徑",
+    "statsNodes": "{n} 節點",
+    "statsSize": "{s} KB",
+    "statsTime": "{ms} ms",
+    "privacyBadge": "100% 本機運算 · 不上傳圖片",
+    "helpTracing": "標誌與乾淨線稿建議用**單色**；翻拍紙張有陰影請開啟**草圖補光**；扁平圖示與貼紙可切換至**彩色**分層追蹤。",
+    "helpCompare": "拖曳**對照**滑桿比對點陣鋸齒與貝茲曲線；切到**線框**或在進階開啟**顯示節點**可檢查錨點結構。",
+    "helpShortcuts": "隨時可按 **Ctrl+V / ⌘V** 貼上圖片、**Ctrl+S / ⌘S** 下載離線版、**?** 開啟說明、**Esc** 關閉視窗。",
+    "helpPrivacy": "**所有運算皆在你的裝置完成。** 圖片只用純 JavaScript 在瀏覽器內追蹤，絕不上傳。超大照片會自動安全縮放，確保手機流暢不當機。",
+    "exploreMore": "查看 TaiOne 的其他應用程式 ↗",
+    "exploreMoreLabel": "查看 TaiOne 的其他應用程式（另開分頁）"
+  },
+  "zh-CN": {
+    "name": "简体中文",
+    "appName": "矢量追踪器",
+    "appDesc": "在浏览器本地将 PNG、JPG 标志与草图转换为洁净可编辑的 SVG 矢量路径。",
+    "pastTitle": "历史版本",
+    "pastCurrent": "当前版本",
+    "pastHint": "旧版会在新标签页中打开，版本固定，设置单独保存，不影响当前版本。也可下载单个 HTML 文件。",
+    "openPast": "打开",
+    "savePast": "下载",
+    "pastAll": "显示全部版本",
+    "pastLoading": "正在加载…",
+    "pastEmpty": "暂无可用的旧版。",
+    "pastUnavailable": "加载失败。请联网后重新展开历史版本。",
+    "language": "语言",
+    "auto": "自动检测",
+    "help": "使用说明",
+    "close": "关闭",
+    "installApple": "在 Safari 中点“分享”→“添加到主屏幕”→“添加”。",
+    "installAndroid": "在 Chrome 中点按“⋮”，选择“安装”或“添加到主屏幕”，再按提示操作。",
+    "download": "下载离线版 HTML",
+    "browserUpdates": "浏览器每次打开时自动检查并更新。",
+    "updates": "主屏幕版仅在你点击“检查更新并安装”时更新，下次打开时生效。",
+    "downloadHelp": "将当前版本另存为离线 HTML。下载不会更新已安装的应用。更新后请重新下载。",
+    "fixedVersion": "离线 HTML 即使联网也不会自动更新。想用新版时，请重新下载。",
+    "author": "TaiOne，谐音“台湾”。希望你喜欢这些小工具，也因此多喜欢台湾一点。",
+    "feedback": "反馈问题／建议／许愿",
+    "clear": "清除",
+    "checkUpdate": "检查更新并安装",
+    "checking": "检查中…",
+    "latest": "已是最新版。",
+    "updated": "新版已下载，下次打开时生效。",
+    "updateFailed": "更新失败，请检查网络后重试。",
+    "upload": "导入图片",
+    "dropHint": "拖放 PNG、JPG、WebP 或直接粘贴",
+    "sampleLabel": "示例",
+    "sampleBotanical": "叶片标志",
+    "sampleSketch": "手绘草图",
+    "sampleBadge": "几何徽章",
+    "sampleMountain": "彩色贴纸",
+    "viewSplit": "对照",
+    "viewVector": "矢量",
+    "viewOriginal": "原图",
+    "viewOutline": "线框",
+    "compareSlider": "拖动比较原图与矢量",
+    "zoomIn": "放大",
+    "zoomOut": "缩小",
+    "zoomFit": "适应",
+    "bgChecker": "透明格底",
+    "bgLight": "浅色底",
+    "bgDark": "深色底",
+    "modeMono": "单色",
+    "modeColor": "彩色",
+    "threshold": "阈值",
+    "autoThreshold": "自动",
+    "adaptiveThreshold": "草图补光",
+    "invert": "反相",
+    "inkColor": "填充色",
+    "colors": "颜色数",
+    "removeBg": "自动去背",
+    "smoothness": "平滑度",
+    "speckle": "杂点过滤",
+    "advanced": "高级选项",
+    "cornerSharpness": "锐角保留",
+    "resolution": "处理分辨率",
+    "showNodes": "显示节点",
+    "precision": "精简小数",
+    "downloadSvg": "下载 SVG",
+    "copySvg": "复制 SVG",
+    "shareBtn": "分享",
+    "resetBtn": "重置",
+    "undo": "撤销",
+    "copied": "已复制 SVG 代码。",
+    "downloaded": "已下载 SVG 文件。",
+    "shared": "已分享。",
+    "shareCopied": "已复制参数链接。",
+    "shareTitle": "矢量追踪器参数",
+    "resetDone": "已重置为默认值。",
+    "imageLoaded": "已在本地加载图片。",
+    "imageFailed": "无法读取此文件，请改用 PNG、JPG 或 WebP。",
+    "copyFailed": "无法复制，请改用下载 SVG。",
+    "emptySvg": "未检测到图形，请调整阈值或反相。",
+    "statsPaths": "{n} 路径",
+    "statsNodes": "{n} 节点",
+    "statsSize": "{s} KB",
+    "statsTime": "{ms} ms",
+    "privacyBadge": "100% 本地运算 · 不上传图片",
+    "helpTracing": "标志和线稿建议使用**单色**；纸张照片有阴影请开启**草图补光**；扁平图标和贴纸可切换至**彩色**。",
+    "helpCompare": "拖动**对照**滑杆对比像素与贝塞尔曲线；切换**线框**或开启**显示节点**查看锚点结构。",
+    "helpShortcuts": "随时按 **Ctrl+V / ⌘V** 粘贴图片，**Ctrl+S / ⌘S** 下载离线版，**?** 打开说明，**Esc** 关闭。",
+    "helpPrivacy": "**全部在本地完成。** 图片由纯 JavaScript 处理，绝不上传。大图会自动缩放以保障手机流畅。",
+    "exploreMore": "查看 TaiOne 的其他应用 ↗",
+    "exploreMoreLabel": "查看 TaiOne 的其他应用（在新标签页中打开）"
+  },
+  "ja": {
+    "name": "日本語",
+    "appName": "ベクタートレーサー",
+    "appDesc": "PNG・JPG のロゴや線画をブラウザ内で美しい SVG パスに変換。",
+    "pastTitle": "バージョン履歴",
+    "pastCurrent": "現在のバージョン",
+    "pastHint": "旧版は別のタブで開きます。自動更新はなく、設定は別に保存されます。現在の版には影響しません。HTML ファイルもダウンロードできます。",
+    "openPast": "開く",
+    "savePast": "ダウンロード",
+    "pastAll": "すべてのバージョンを表示",
+    "pastLoading": "読み込み中…",
+    "pastEmpty": "利用できる旧版はありません。",
+    "pastUnavailable": "接続を確認して履歴を開き直してください。",
+    "language": "言語",
+    "auto": "自動",
+    "help": "使い方",
+    "close": "閉じる",
+    "installApple": "Safari で「共有」→「ホーム画面に追加」→「追加」。",
+    "installAndroid": "Chrome で「⋮」をタップし、「インストール」または「ホーム画面に追加」を選んで画面の指示に従います。",
+    "download": "オフライン版 HTML を保存",
+    "browserUpdates": "ブラウザでは開くたびに更新を確認します。",
+    "updates": "インストール版は「更新を確認してインストール」を押したときだけ更新され、次回起動時に反映されます。",
+    "downloadHelp": "現在の版をオフライン用 HTML として保存します。インストール版は更新されません。更新後に再度ダウンロードしてください。",
+    "fixedVersion": "HTML ファイルはオンラインでも自動更新されません。新版を使うには再度ダウンロードしてください。",
+    "author": "TaiOne は「台湾」と響きが似ています。この小さなツールを気に入って、台湾のことも少し好きになってくれたらうれしいです。",
+    "feedback": "不具合報告・ご提案・リクエスト",
+    "clear": "クリア",
+    "checkUpdate": "更新を確認してインストール",
+    "checking": "確認中…",
+    "latest": "最新のバージョンです。",
+    "updated": "次回起動時に新しいバージョンが適用されます。",
+    "updateFailed": "更新できませんでした。接続を確認して再試行してください。",
+    "upload": "画像を開く",
+    "dropHint": "PNG・JPG・WebP をドロップまたは貼り付け",
+    "sampleLabel": "サンプル",
+    "sampleBotanical": "リーフ",
+    "sampleSketch": "スケッチ",
+    "sampleBadge": "エンブレム",
+    "sampleMountain": "カラー",
+    "viewSplit": "比較",
+    "viewVector": "ベクター",
+    "viewOriginal": "元画像",
+    "viewOutline": "線画",
+    "compareSlider": "元画像とベクターを比較",
+    "zoomIn": "拡大",
+    "zoomOut": "縮小",
+    "zoomFit": "全体",
+    "bgChecker": "透過",
+    "bgLight": "白",
+    "bgDark": "黒",
+    "modeMono": "白黒",
+    "modeColor": "カラー",
+    "threshold": "しきい値",
+    "autoThreshold": "自動",
+    "adaptiveThreshold": "影補正",
+    "invert": "反転",
+    "inkColor": "塗り色",
+    "colors": "色数",
+    "removeBg": "背景除去",
+    "smoothness": "滑らかさ",
+    "speckle": "ノイズ除去",
+    "advanced": "詳細設定",
+    "cornerSharpness": "角の保持",
+    "resolution": "処理サイズ",
+    "showNodes": "ノード表示",
+    "precision": "座標を丸める",
+    "downloadSvg": "SVG を保存",
+    "copySvg": "SVG コピー",
+    "shareBtn": "共有",
+    "resetBtn": "リセット",
+    "undo": "元に戻す",
+    "copied": "SVG をコピーしました。",
+    "downloaded": "SVG を保存しました。",
+    "shared": "共有しました。",
+    "shareCopied": "設定リンクをコピーしました。",
+    "shareTitle": "ベクタートレーサー設定",
+    "resetDone": "初期設定に戻しました。",
+    "imageLoaded": "画像を読み込みました。",
+    "imageFailed": "読み込めませんでした。PNG・JPG・WebP をお試しください。",
+    "copyFailed": "コピーできません。SVG を保存してください。",
+    "emptySvg": "図形が見つかりません。しきい値や反転を調整してください。",
+    "statsPaths": "{n} パス",
+    "statsNodes": "{n} ノード",
+    "statsSize": "{s} KB",
+    "statsTime": "{ms} ms",
+    "privacyBadge": "完全ローカル処理・送信なし",
+    "helpTracing": "ロゴや線画は**白黒**、影のある紙の写真は**影補正**、ステッカーやアイコンは**カラー**が適しています。",
+    "helpCompare": "**比較**スライダーでドットとベジェ曲線を確認できます。**線画**や**ノード表示**でパス構造をチェックできます。",
+    "helpShortcuts": "**Ctrl+V / ⌘V** で画像貼り付け、**Ctrl+S / ⌘S** でオフライン保存、**?** でヘルプ、**Esc** で閉じます。",
+    "helpPrivacy": "**画像は端末内だけで処理されます。** サーバーには送信されません。大きな画像は自動で安全に縮小されます。",
+    "exploreMore": "TaiOne のほかのアプリを見る ↗",
+    "exploreMoreLabel": "TaiOne のほかのアプリを見る（新しいタブ）"
+  },
+  "ko": {
+    "name": "한국어",
+    "appName": "벡터 트레이서",
+    "appDesc": "PNG, JPG 로고와 스케치를 브라우저에서 바로 깔끔한 SVG 경로로 변환하세요.",
+    "pastTitle": "버전 기록",
+    "pastCurrent": "현재 버전",
+    "pastHint": "이전 버전은 새 탭에서 열리며 자동으로 업데이트되지 않습니다. 설정은 별도로 저장되며 현재 버전에는 영향을 주지 않습니다. HTML 파일도 받을 수 있습니다.",
+    "openPast": "열기",
+    "savePast": "다운로드",
+    "pastAll": "모든 버전 표시",
+    "pastLoading": "불러오는 중…",
+    "pastEmpty": "사용 가능한 이전 버전이 없습니다.",
+    "pastUnavailable": "인터넷 연결을 확인하고 버전 기록을 다시 여세요.",
+    "language": "언어",
+    "auto": "자동",
+    "help": "도움말",
+    "close": "닫기",
+    "installApple": "Safari에서 공유 → 홈 화면에 추가 → 추가를 탭하세요.",
+    "installAndroid": "Chrome에서 ⋮ 메뉴를 열고 설치 또는 홈 화면에 추가를 선택한 다음 화면 안내를 따르세요.",
+    "download": "오프라인 HTML 다운로드",
+    "browserUpdates": "브라우저에서는 열 때마다 업데이트를 확인합니다.",
+    "updates": "설치된 앱은 ‘업데이트 확인 및 설치’를 누를 때만 업데이트됩니다. 다음 실행부터 적용됩니다.",
+    "downloadHelp": "현재 버전을 오프라인 HTML로 저장합니다. 설치된 앱은 업데이트되지 않습니다. 업데이트 후 다시 다운로드하세요.",
+    "fixedVersion": "HTML 파일은 인터넷에 연결해도 자동으로 업데이트되지 않습니다. 새 버전은 다시 다운로드하세요.",
+    "author": "TaiOne은 대만의 영어 이름인 Taiwan과 발음이 비슷해요. 이 작은 도구들이 마음에 드셨다면 대만도 조금 더 좋아해 주시면 좋겠어요.",
+    "feedback": "문제 신고 / 제안 / 새 앱 요청",
+    "clear": "초기화",
+    "checkUpdate": "업데이트 확인 및 설치",
+    "checking": "확인 중…",
+    "latest": "최신 버전입니다.",
+    "updated": "새 버전은 다음에 열 때 적용됩니다.",
+    "updateFailed": "업데이트에 실패했습니다. 연결을 확인하고 다시 시도하세요.",
+    "upload": "이미지 열기",
+    "dropHint": "PNG, JPG, WebP 드롭 또는 붙여넣기",
+    "sampleLabel": "예제",
+    "sampleBotanical": "나뭇잎",
+    "sampleSketch": "스케치",
+    "sampleBadge": "엠블럼",
+    "sampleMountain": "컬러",
+    "viewSplit": "비교",
+    "viewVector": "벡터",
+    "viewOriginal": "원본",
+    "viewOutline": "윤곽선",
+    "compareSlider": "원본과 벡터 비교",
+    "zoomIn": "확대",
+    "zoomOut": "축소",
+    "zoomFit": "맞춤",
+    "bgChecker": "투명",
+    "bgLight": "밝게",
+    "bgDark": "어둡게",
+    "modeMono": "흑백",
+    "modeColor": "컬러",
+    "threshold": "임계값",
+    "autoThreshold": "자동",
+    "adaptiveThreshold": "그림자 보정",
+    "invert": "반전",
+    "inkColor": "채우기 색",
+    "colors": "색상 수",
+    "removeBg": "배경 제거",
+    "smoothness": "부드러움",
+    "speckle": "노이즈 제거",
+    "advanced": "고급 설정",
+    "cornerSharpness": "모서리 유지",
+    "resolution": "처리 크기",
+    "showNodes": "노드 표시",
+    "precision": "좌표 단순화",
+    "downloadSvg": "SVG 저장",
+    "copySvg": "SVG 복사",
+    "shareBtn": "공유",
+    "resetBtn": "초기화",
+    "undo": "실행 취소",
+    "copied": "SVG를 복사했습니다.",
+    "downloaded": "SVG를 저장했습니다.",
+    "shared": "공유했습니다.",
+    "shareCopied": "설정 링크를 복사했습니다.",
+    "shareTitle": "벡터 트레이서 설정",
+    "resetDone": "기본값으로 재설정했습니다.",
+    "imageLoaded": "이미지를 불러왔습니다.",
+    "imageFailed": "파일을 읽을 수 없습니다. PNG, JPG, WebP를 사용하세요.",
+    "copyFailed": "복사할 수 없습니다. SVG 저장을 이용하세요.",
+    "emptySvg": "도형이 감지되지 않았습니다. 임계값이나 반전을 조정하세요.",
+    "statsPaths": "{n} 경로",
+    "statsNodes": "{n} 노드",
+    "statsSize": "{s} KB",
+    "statsTime": "{ms} ms",
+    "privacyBadge": "100% 기기 내 처리 · 업로드 없음",
+    "helpTracing": "로고와 선화는 **흑백**, 그림자 진 스케치는 **그림자 보정**, 스티커는 **컬러** 모드를 사용하세요.",
+    "helpCompare": "**비교** 슬라이더로 픽셀과 베지어 곡선을 대조하고, **윤곽선** 또는 **노드 표시**로 구조를 확인하세요.",
+    "helpShortcuts": "**Ctrl+V / ⌘V** 붙여넣기, **Ctrl+S / ⌘S** 오프라인 저장, **?** 도움말, **Esc** 닫기.",
+    "helpPrivacy": "**모든 처리는 기기 안에서만 이루어집니다.** 이미지는 절대 업로드되지 않으며 큰 사진은 안전하게 축소됩니다.",
+    "exploreMore": "TaiOne의 다른 앱 보기 ↗",
+    "exploreMoreLabel": "TaiOne의 다른 앱 보기 (새 탭)"
+  },
+  "es": {
+    "name": "Español",
+    "appName": "Trazador vectorial",
+    "appDesc": "Convierte logotipos y bocetos PNG/JPG en rutas SVG limpias y editables en tu navegador.",
+    "pastTitle": "Historial de versiones",
+    "pastCurrent": "Versión actual",
+    "pastHint": "Abre una versión fija en otra pestaña con ajustes independientes o descarga el archivo HTML. La versión actual no cambia.",
+    "openPast": "Abrir",
+    "savePast": "Descargar",
+    "pastAll": "Ver todas las versiones",
+    "pastLoading": "Cargando…",
+    "pastEmpty": "No hay versiones anteriores disponibles.",
+    "pastUnavailable": "Comprueba la conexión y vuelve a abrir el historial.",
+    "language": "Idioma",
+    "auto": "Automático",
+    "help": "Ayuda",
+    "close": "Cerrar",
+    "installApple": "En Safari, toca Compartir → Añadir a pantalla de inicio → Añadir.",
+    "installAndroid": "En Chrome, abre el menú ⋮, elige Instalar o Añadir a la pantalla de inicio y sigue las instrucciones.",
+    "download": "Descargar HTML sin conexión",
+    "browserUpdates": "El navegador busca actualizaciones al abrir la página.",
+    "updates": "Para actualizar la aplicación instalada, pulsa «Buscar e instalar actualizaciones». El cambio se aplicará al volver a abrirla.",
+    "downloadHelp": "Guarda la versión actual como HTML sin conexión. La descarga no actualiza la aplicación instalada. Vuelve a descargar el archivo tras actualizar.",
+    "fixedVersion": "El archivo HTML no se actualiza automáticamente, ni siquiera con conexión. Vuelve a descargarlo para obtener una versión nueva.",
+    "author": "TaiOne suena a Taiwán. Si te gustan estas pequeñas herramientas, espero que también le tomes un poco más de cariño a Taiwán.",
+    "feedback": "Reportar problema / sugerencia / idea",
+    "clear": "Borrar",
+    "checkUpdate": "Buscar e instalar actualizaciones",
+    "checking": "Buscando…",
+    "latest": "Ya tienes la última versión.",
+    "updated": "La actualización se aplicará la próxima vez que abras la aplicación.",
+    "updateFailed": "No se pudo actualizar. Comprueba la conexión y vuelve a intentarlo.",
+    "upload": "Subir",
+    "dropHint": "Suelta PNG, JPG o WebP, o pega",
+    "sampleLabel": "Ejemplos",
+    "sampleBotanical": "Hoja",
+    "sampleSketch": "Boceto",
+    "sampleBadge": "Emblema",
+    "sampleMountain": "Color",
+    "viewSplit": "Dividir",
+    "viewVector": "Vector",
+    "viewOriginal": "Original",
+    "viewOutline": "Contorno",
+    "compareSlider": "Comparar original y vector",
+    "zoomIn": "Acercar",
+    "zoomOut": "Alejar",
+    "zoomFit": "Ajustar",
+    "bgChecker": "Fondo transparente",
+    "bgLight": "Fondo claro",
+    "bgDark": "Fondo oscuro",
+    "modeMono": "B/N",
+    "modeColor": "Color",
+    "threshold": "Umbral",
+    "autoThreshold": "Auto",
+    "adaptiveThreshold": "Boceto con luz",
+    "invert": "Invertir",
+    "inkColor": "Color de relleno",
+    "colors": "Colores",
+    "removeBg": "Quitar fondo",
+    "smoothness": "Suavizado",
+    "speckle": "Filtro de ruido",
+    "advanced": "Avanzado",
+    "cornerSharpness": "Nitidez de esquinas",
+    "resolution": "Resolución",
+    "showNodes": "Mostrar nodos",
+    "precision": "Decimales cortos",
+    "downloadSvg": "Descargar SVG",
+    "copySvg": "Copiar SVG",
+    "shareBtn": "Compartir",
+    "resetBtn": "Restablecer",
+    "undo": "Deshacer",
+    "copied": "SVG copiado.",
+    "downloaded": "SVG descargado.",
+    "shared": "Compartido.",
+    "shareCopied": "Enlace copiado.",
+    "shareTitle": "Ajustes de Trazador vectorial",
+    "resetDone": "Valores restablecidos.",
+    "imageLoaded": "Imagen cargada localmente.",
+    "imageFailed": "No se pudo leer el archivo. Usa PNG, JPG o WebP.",
+    "copyFailed": "No se pudo copiar. Descarga el SVG.",
+    "emptySvg": "Sin formas detectadas. Ajusta el umbral o invierte.",
+    "statsPaths": "{n} rutas",
+    "statsNodes": "{n} nodos",
+    "statsSize": "{s} KB",
+    "statsTime": "{ms} ms",
+    "privacyBadge": "100% local · Sin subidas",
+    "helpTracing": "Usa **B/N** para logos y trazos limpios, **Boceto con luz** para fotos con sombras y **Color** para iconos planos.",
+    "helpCompare": "Arrastra **Dividir** para comparar píxeles y curvas Bézier. Usa **Contorno** o **Mostrar nodos** para inspeccionar.",
+    "helpShortcuts": "**Ctrl+V / ⌘V** pega una imagen, **Ctrl+S / ⌘S** guarda copia offline, **?** ayuda y **Esc** cierra.",
+    "helpPrivacy": "**Todo ocurre en tu dispositivo.** Ninguna imagen se sube a servidores. Las fotos grandes se escalan automáticamente.",
+    "exploreMore": "Más apps de TaiOne ↗",
+    "exploreMoreLabel": "Más apps de TaiOne (se abre en otra pestaña)"
+  },
+  "pt": {
+    "name": "Português",
+    "appName": "Vetorizador SVG",
+    "appDesc": "Converta logotipos e rascunhos PNG/JPG em caminhos SVG limpos direto no navegador.",
+    "pastTitle": "Histórico de versões",
+    "pastCurrent": "Versão atual",
+    "pastHint": "Abra uma versão fixa em outra aba com configurações separadas ou baixe o arquivo HTML. A versão atual não muda.",
+    "openPast": "Abrir",
+    "savePast": "Baixar",
+    "pastAll": "Ver todas as versões",
+    "pastLoading": "Carregando…",
+    "pastEmpty": "Não há versões anteriores disponíveis.",
+    "pastUnavailable": "Confira a conexão e abra o histórico novamente.",
+    "language": "Idioma",
+    "auto": "Automático",
+    "help": "Ajuda",
+    "close": "Fechar",
+    "installApple": "No Safari, toque em Compartilhar → Adicionar à Tela de Início → Adicionar.",
+    "installAndroid": "No Chrome, abra o menu ⋮, escolha Instalar ou Adicionar à tela inicial e siga as instruções.",
+    "download": "Baixar HTML para uso offline",
+    "browserUpdates": "O navegador procura atualizações ao abrir a página.",
+    "updates": "Para atualizar o aplicativo instalado, toque em “Verificar e instalar atualizações”. A nova versão será usada na próxima abertura.",
+    "downloadHelp": "Salva a versão atual como HTML offline. O download não atualiza o aplicativo instalado. Baixe o arquivo novamente após atualizar.",
+    "fixedVersion": "O arquivo HTML não se atualiza sozinho, mesmo com internet. Baixe-o novamente para obter uma versão mais recente.",
+    "author": "TaiOne soa como Taiwan. Se você gostar destas pequenas ferramentas, espero que goste um pouquinho mais de Taiwan também.",
+    "feedback": "Relatar problema / sugestão / ideia",
+    "clear": "Limpar",
+    "checkUpdate": "Verificar e instalar atualizações",
+    "checking": "Verificando…",
+    "latest": "Você já tem a versão mais recente.",
+    "updated": "A nova versão será aplicada na próxima vez que abrir o app.",
+    "updateFailed": "Falha ao atualizar. Confira a conexão e tente novamente.",
+    "upload": "Enviar",
+    "dropHint": "Solte PNG, JPG ou WebP, ou cole",
+    "sampleLabel": "Exemplos",
+    "sampleBotanical": "Folha",
+    "sampleSketch": "Rascunho",
+    "sampleBadge": "Emblema",
+    "sampleMountain": "Cores",
+    "viewSplit": "Comparar",
+    "viewVector": "Vetor",
+    "viewOriginal": "Original",
+    "viewOutline": "Contorno",
+    "compareSlider": "Comparar original e vetor",
+    "zoomIn": "Ampliar",
+    "zoomOut": "Reduzir",
+    "zoomFit": "Ajustar",
+    "bgChecker": "Transparente",
+    "bgLight": "Claro",
+    "bgDark": "Escuro",
+    "modeMono": "P&B",
+    "modeColor": "Cor",
+    "threshold": "Limiar",
+    "autoThreshold": "Auto",
+    "adaptiveThreshold": "Foto de papel",
+    "invert": "Inverter",
+    "inkColor": "Cor",
+    "colors": "Cores",
+    "removeBg": "Remover fundo",
+    "smoothness": "Suavidade",
+    "speckle": "Ruído",
+    "advanced": "Avançado",
+    "cornerSharpness": "Cantos vivos",
+    "resolution": "Resolução",
+    "showNodes": "Mostrar nós",
+    "precision": "Decimais curtos",
+    "downloadSvg": "Baixar SVG",
+    "copySvg": "Copiar SVG",
+    "shareBtn": "Compartilhar",
+    "resetBtn": "Redefinir",
+    "undo": "Desfazer",
+    "copied": "SVG copiado.",
+    "downloaded": "SVG baixado.",
+    "shared": "Compartilhado.",
+    "shareCopied": "Link copiado.",
+    "shareTitle": "Configuração do Vetorizador SVG",
+    "resetDone": "Padrões restaurados.",
+    "imageLoaded": "Imagem carregada localmente.",
+    "imageFailed": "Arquivo inválido. Tente PNG, JPG ou WebP.",
+    "copyFailed": "Cópia indisponível. Baixe o SVG.",
+    "emptySvg": "Nenhuma forma encontrada. Ajuste o limiar.",
+    "statsPaths": "{n} caminhos",
+    "statsNodes": "{n} nós",
+    "statsSize": "{s} KB",
+    "statsTime": "{ms} ms",
+    "privacyBadge": "100% local · Nada enviado",
+    "helpTracing": "Use **P&B** para logotipos, **Foto de papel** para sombras e **Cor** para adesivos planos.",
+    "helpCompare": "Arraste **Comparar** para ver pixels vs curvas Bézier. Use **Contorno** ou **Mostrar nós** para inspecionar.",
+    "helpShortcuts": "**Ctrl+V / ⌘V** cola imagens, **Ctrl+S / ⌘S** salva offline, **?** ajuda e **Esc** fecha.",
+    "helpPrivacy": "**Tudo fica no seu dispositivo.** As imagens nunca são enviadas.",
+    "exploreMore": "Mais apps de TaiOne ↗",
+    "exploreMoreLabel": "Mais apps de TaiOne (nova aba)"
+  },
+  "fr": {
+    "name": "Français",
+    "appName": "Vectoriseur SVG",
+    "appDesc": "Convertissez logos et croquis PNG/JPG en tracés SVG propres localement.",
+    "pastTitle": "Historique des versions",
+    "pastCurrent": "Version actuelle",
+    "pastHint": "Ouvrez une version fixe dans un nouvel onglet avec ses propres réglages ou téléchargez le fichier HTML. La version actuelle reste inchangée.",
+    "openPast": "Ouvrir",
+    "savePast": "Télécharger",
+    "pastAll": "Voir toutes les versions",
+    "pastLoading": "Chargement…",
+    "pastEmpty": "Aucune version antérieure disponible.",
+    "pastUnavailable": "Vérifiez votre connexion et rouvrez l’historique.",
+    "language": "Langue",
+    "auto": "Automatique",
+    "help": "Aide",
+    "close": "Fermer",
+    "installApple": "Dans Safari, touchez Partager → Sur l’écran d’accueil → Ajouter.",
+    "installAndroid": "Dans Chrome, ouvrez le menu ⋮, choisissez Installer ou Ajouter à l’écran d’accueil, puis suivez les instructions.",
+    "download": "Télécharger le fichier HTML hors ligne",
+    "browserUpdates": "Le navigateur recherche les mises à jour à chaque ouverture.",
+    "updates": "Pour mettre à jour l’application installée, choisissez « Rechercher et installer les mises à jour ». La mise à jour prendra effet à la prochaine ouverture.",
+    "downloadHelp": "Enregistre la version actuelle en HTML hors ligne sans mettre à jour l’application installée. Téléchargez à nouveau le fichier après la mise à jour.",
+    "fixedVersion": "Le fichier HTML ne se met jamais à jour automatiquement, même en ligne. Téléchargez-le à nouveau pour obtenir une version plus récente.",
+    "author": "TaiOne se prononce presque comme Taïwan. Si ces petits outils vous plaisent, j’espère qu’ils vous feront aimer Taïwan un peu plus.",
+    "feedback": "Signaler un bug / suggestion / idée",
+    "clear": "Effacer",
+    "checkUpdate": "Rechercher et installer les mises à jour",
+    "checking": "Vérification…",
+    "latest": "La version est à jour.",
+    "updated": "La mise à jour s’appliquera à la prochaine ouverture.",
+    "updateFailed": "Échec de la mise à jour. Vérifiez la connexion et réessayez.",
+    "upload": "Importer",
+    "dropHint": "Déposez PNG, JPG, WebP ou collez",
+    "sampleLabel": "Exemples",
+    "sampleBotanical": "Feuille",
+    "sampleSketch": "Croquis",
+    "sampleBadge": "Emblème",
+    "sampleMountain": "Couleur",
+    "viewSplit": "Comparer",
+    "viewVector": "Vecteur",
+    "viewOriginal": "Original",
+    "viewOutline": "Contours",
+    "compareSlider": "Comparer l’original et le vecteur",
+    "zoomIn": "Zoom avant",
+    "zoomOut": "Zoom arrière",
+    "zoomFit": "Ajuster",
+    "bgChecker": "Transparent",
+    "bgLight": "Clair",
+    "bgDark": "Sombre",
+    "modeMono": "N&B",
+    "modeColor": "Couleur",
+    "threshold": "Seuil",
+    "autoThreshold": "Auto",
+    "adaptiveThreshold": "Ombre papier",
+    "invert": "Inverser",
+    "inkColor": "Couleur",
+    "colors": "Couleurs",
+    "removeBg": "Sans fond",
+    "smoothness": "Lissage",
+    "speckle": "Anti-bruit",
+    "advanced": "Avancé",
+    "cornerSharpness": "Angles nets",
+    "resolution": "Résolution",
+    "showNodes": "Voir les nœuds",
+    "precision": "Décimales courtes",
+    "downloadSvg": "Télécharger SVG",
+    "copySvg": "Copier SVG",
+    "shareBtn": "Partager",
+    "resetBtn": "Réinitialiser",
+    "undo": "Annuler",
+    "copied": "SVG copié.",
+    "downloaded": "SVG téléchargé.",
+    "shared": "Partagé.",
+    "shareCopied": "Lien copié.",
+    "shareTitle": "Réglages Vectoriseur SVG",
+    "resetDone": "Valeurs réinitialisées.",
+    "imageLoaded": "Image chargée localement.",
+    "imageFailed": "Fichier illisible. Essayez PNG, JPG ou WebP.",
+    "copyFailed": "Copie impossible. Téléchargez le SVG.",
+    "emptySvg": "Aucune forme détectée. Ajustez le seuil.",
+    "statsPaths": "{n} tracés",
+    "statsNodes": "{n} nœuds",
+    "statsSize": "{s} KB",
+    "statsTime": "{ms} ms",
+    "privacyBadge": "100% local · Aucun envoi",
+    "helpTracing": "Utilisez **N&B** pour les logos, **Ombre papier** pour les croquis photographiés et **Couleur** pour les icônes.",
+    "helpCompare": "Glissez **Comparer** pour voir les courbes de Bézier. **Contours** et **Voir les nœuds** affichent les ancres.",
+    "helpShortcuts": "**Ctrl+V / ⌘V** colle une image, **Ctrl+S / ⌘S** sauve hors ligne, **?** aide et **Esc** ferme.",
+    "helpPrivacy": "**Tout reste sur votre appareil.** Aucune image n’est envoyée en ligne.",
+    "exploreMore": "Autres apps de TaiOne ↗",
+    "exploreMoreLabel": "Autres apps de TaiOne (nouvel onglet)"
+  },
+  "de": {
+    "name": "Deutsch",
+    "appName": "Vektor-Tracer",
+    "appDesc": "PNG/JPG-Logos und Skizzen lokal im Browser in saubere SVG-Pfade umwandeln.",
+    "pastTitle": "Versionsverlauf",
+    "pastCurrent": "Aktuelle Version",
+    "pastHint": "Öffne eine feste Version mit eigenen Einstellungen in einem neuen Tab oder lade die HTML-Datei herunter. Die aktuelle Version bleibt unverändert.",
+    "openPast": "Öffnen",
+    "savePast": "Herunterladen",
+    "pastAll": "Alle Versionen anzeigen",
+    "pastLoading": "Wird geladen…",
+    "pastEmpty": "Keine älteren Versionen verfügbar.",
+    "pastUnavailable": "Prüfe die Internetverbindung und öffne den Versionsverlauf erneut.",
+    "language": "Sprache",
+    "auto": "Automatisch",
+    "help": "Hilfe",
+    "close": "Schließen",
+    "installApple": "In Safari auf Teilen → Zum Home-Bildschirm → Hinzufügen tippen.",
+    "installAndroid": "Öffne in Chrome das Menü ⋮, wähle „Installieren“ oder „Zum Startbildschirm hinzufügen“ und folge den Anweisungen.",
+    "download": "HTML für die Offline-Nutzung laden",
+    "browserUpdates": "Der Browser sucht bei jedem Öffnen nach Updates.",
+    "updates": "Zum Aktualisieren der installierten App „Updates suchen und installieren“ wählen. Die neue Version wird beim nächsten Öffnen aktiv.",
+    "downloadHelp": "Speichert die aktuelle Version als Offline-HTML. Die installierte App bleibt unverändert. Nach einem Update die Datei erneut herunterladen.",
+    "fixedVersion": "Die HTML-Datei wird auch mit Internetverbindung nicht automatisch aktualisiert. Lade sie für eine neuere Version erneut herunter.",
+    "author": "TaiOne klingt wie Taiwan. Wenn dir diese kleinen Helfer gefallen, hoffe ich, dass dir auch Taiwan ein wenig mehr ans Herz wächst.",
+    "feedback": "Problem melden / Vorschlag / Wunsch",
+    "clear": "Löschen",
+    "checkUpdate": "Updates suchen und installieren",
+    "checking": "Suche läuft…",
+    "latest": "Die Version ist aktuell.",
+    "updated": "Das Update wird beim nächsten Öffnen wirksam.",
+    "updateFailed": "Update fehlgeschlagen. Prüfe die Verbindung und versuche es erneut.",
+    "upload": "Laden",
+    "dropHint": "PNG, JPG, WebP ablegen oder einfügen",
+    "sampleLabel": "Beispiele",
+    "sampleBotanical": "Blatt",
+    "sampleSketch": "Skizze",
+    "sampleBadge": "Emblem",
+    "sampleMountain": "Farbe",
+    "viewSplit": "Vergleich",
+    "viewVector": "Vektor",
+    "viewOriginal": "Original",
+    "viewOutline": "Umriss",
+    "compareSlider": "Original und Vektor vergleichen",
+    "zoomIn": "Vergrößern",
+    "zoomOut": "Verkleinern",
+    "zoomFit": "Einpassen",
+    "bgChecker": "Transparent",
+    "bgLight": "Hell",
+    "bgDark": "Dunkel",
+    "modeMono": "S/W",
+    "modeColor": "Farbe",
+    "threshold": "Schwellenwert",
+    "autoThreshold": "Auto",
+    "adaptiveThreshold": "Schattenkorrektur",
+    "invert": "Invertieren",
+    "inkColor": "Farbe",
+    "colors": "Farben",
+    "removeBg": "Hintergrund raus",
+    "smoothness": "Glättung",
+    "speckle": "Rauschfilter",
+    "advanced": "Erweitert",
+    "cornerSharpness": "Ecken erhalten",
+    "resolution": "Auflösung",
+    "showNodes": "Knoten zeigen",
+    "precision": "Kurze Dezimalen",
+    "downloadSvg": "SVG speichern",
+    "copySvg": "SVG kopieren",
+    "shareBtn": "Teilen",
+    "resetBtn": "Zurücksetzen",
+    "undo": "Rückgängig",
+    "copied": "SVG kopiert.",
+    "downloaded": "SVG gespeichert.",
+    "shared": "Geteilt.",
+    "shareCopied": "Link kopiert.",
+    "shareTitle": "Vektor-Tracer-Einstellungen",
+    "resetDone": "Standardwerte wiederhergestellt.",
+    "imageLoaded": "Bild lokal geladen.",
+    "imageFailed": "Datei nicht lesbar. Nutze PNG, JPG oder WebP.",
+    "copyFailed": "Kopieren fehlgeschlagen. Lade das SVG herunter.",
+    "emptySvg": "Keine Formen erkannt. Schwellenwert anpassen.",
+    "statsPaths": "{n} Pfade",
+    "statsNodes": "{n} Knoten",
+    "statsSize": "{s} KB",
+    "statsTime": "{ms} ms",
+    "privacyBadge": "100% lokal · Kein Upload",
+    "helpTracing": "Nutze **S/W** für Logos, **Schattenkorrektur** für abfotografierte Skizzen und **Farbe** für Aufkleber.",
+    "helpCompare": "Ziehe **Vergleich** für Pixel vs. Bézierkurven. **Umriss** und **Knoten zeigen** zeigen Ankerpunkte.",
+    "helpShortcuts": "**Strg+V / ⌘V** fügt Bilder ein, **Strg+S / ⌘S** speichert offline, **?** Hilfe, **Esc** schließen.",
+    "helpPrivacy": "**Alles bleibt auf deinem Gerät.** Bilder werden niemals hochgeladen.",
+    "exploreMore": "Weitere Apps von TaiOne ↗",
+    "exploreMoreLabel": "Weitere Apps von TaiOne (neuer Tab)"
+  },
+  "it": {
+    "name": "Italiano",
+    "appName": "Tracciatore vettoriale",
+    "appDesc": "Converti loghi e schizzi PNG/JPG in tracciati SVG puliti nel browser.",
+    "pastTitle": "Cronologia versioni",
+    "pastCurrent": "Versione attuale",
+    "pastHint": "Apri una versione fissa in una nuova scheda con impostazioni separate o scarica il file HTML. La versione attuale non cambia.",
+    "openPast": "Apri",
+    "savePast": "Scarica",
+    "pastAll": "Mostra tutte le versioni",
+    "pastLoading": "Caricamento…",
+    "pastEmpty": "Nessuna versione precedente disponibile.",
+    "pastUnavailable": "Controlla la connessione e riapri la cronologia.",
+    "language": "Lingua",
+    "auto": "Automatica",
+    "help": "Guida",
+    "close": "Chiudi",
+    "installApple": "In Safari tocca Condividi → Aggiungi alla schermata Home → Aggiungi.",
+    "installAndroid": "In Chrome, apri il menu ⋮, scegli Installa o Aggiungi a schermata Home e segui le istruzioni.",
+    "download": "Scarica HTML per l’uso offline",
+    "browserUpdates": "Il browser cerca aggiornamenti a ogni apertura.",
+    "updates": "Per aggiornare l’app installata, seleziona «Cerca e installa aggiornamenti». La nuova versione sarà attiva alla prossima apertura.",
+    "downloadHelp": "Salva la versione attuale come HTML offline senza aggiornare l’app installata. Scarica di nuovo il file dopo l’aggiornamento.",
+    "fixedVersion": "Il file HTML non si aggiorna da solo, nemmeno online. Scaricalo di nuovo per ottenere una versione più recente.",
+    "author": "TaiOne suona come Taiwan. Se questi piccoli strumenti ti piacciono, spero che ti facciano amare un po’ di più anche Taiwan.",
+    "feedback": "Segnala problema / suggerimento / idea",
+    "clear": "Azzera",
+    "checkUpdate": "Cerca e installa aggiornamenti",
+    "checking": "Verifica in corso…",
+    "latest": "Hai già la versione più recente.",
+    "updated": "L’aggiornamento sarà applicato alla prossima apertura.",
+    "updateFailed": "Aggiornamento non riuscito. Verifica la connessione e riprova.",
+    "upload": "Carica",
+    "dropHint": "Trascina PNG, JPG, WebP o incolla",
+    "sampleLabel": "Esempi",
+    "sampleBotanical": "Foglia",
+    "sampleSketch": "Schizzo",
+    "sampleBadge": "Emblema",
+    "sampleMountain": "Colore",
+    "viewSplit": "Confronto",
+    "viewVector": "Vettore",
+    "viewOriginal": "Originale",
+    "viewOutline": "Contorno",
+    "compareSlider": "Confronta originale e vettore",
+    "zoomIn": "Ingrandisci",
+    "zoomOut": "Riduci",
+    "zoomFit": "Adatta",
+    "bgChecker": "Trasparente",
+    "bgLight": "Chiaro",
+    "bgDark": "Scuro",
+    "modeMono": "B/N",
+    "modeColor": "Colore",
+    "threshold": "Soglia",
+    "autoThreshold": "Auto",
+    "adaptiveThreshold": "Foto schizzo",
+    "invert": "Inverti",
+    "inkColor": "Colore",
+    "colors": "Colori",
+    "removeBg": "Rimuovi sfondo",
+    "smoothness": "Fluidità",
+    "speckle": "Filtro rumore",
+    "advanced": "Avanzate",
+    "cornerSharpness": "Angoli netti",
+    "resolution": "Risoluzione",
+    "showNodes": "Mostra nodi",
+    "precision": "Decimali corti",
+    "downloadSvg": "Scarica SVG",
+    "copySvg": "Copia SVG",
+    "shareBtn": "Condividi",
+    "resetBtn": "Reimposta",
+    "undo": "Annulla",
+    "copied": "SVG copiato.",
+    "downloaded": "SVG scaricato.",
+    "shared": "Condiviso.",
+    "shareCopied": "Link copiato.",
+    "shareTitle": "Parametri Tracciatore vettoriale",
+    "resetDone": "Valori predefiniti ripristinati.",
+    "imageLoaded": "Immagine caricata in locale.",
+    "imageFailed": "File non leggibile. Prova PNG, JPG o WebP.",
+    "copyFailed": "Copia non riuscita. Scarica il file SVG.",
+    "emptySvg": "Nessuna forma rilevata. Regola la soglia.",
+    "statsPaths": "{n} tracciati",
+    "statsNodes": "{n} nodi",
+    "statsSize": "{s} KB",
+    "statsTime": "{ms} ms",
+    "privacyBadge": "100% locale · Nessun invio",
+    "helpTracing": "Usa **B/N** per loghi, **Foto schizzo** per ombre su carta e **Colore** per adesivi.",
+    "helpCompare": "Trascina **Confronto** per verificare le curve di Bézier. Usa **Contorno** o **Mostra nodi**.",
+    "helpShortcuts": "**Ctrl+V / ⌘V** incolla, **Ctrl+S / ⌘S** salva offline, **?** guida, **Esc** chiude.",
+    "helpPrivacy": "**Tutto resta sul dispositivo.** Nessuna immagine viene caricata.",
+    "exploreMore": "Altre app di TaiOne ↗",
+    "exploreMoreLabel": "Altre app di TaiOne (nuova scheda)"
+  },
+  "ru": {
+    "name": "Русский",
+    "appName": "Трассировщик SVG",
+    "appDesc": "Преобразуйте PNG/JPG логотипы и наброски в чистые контуры SVG прямо в браузере.",
+    "pastTitle": "История версий",
+    "pastCurrent": "Текущая версия",
+    "pastHint": "Откройте версию без автообновлений в новой вкладке с отдельными настройками или скачайте HTML-файл. Текущая версия не изменится.",
+    "openPast": "Открыть",
+    "savePast": "Скачать",
+    "pastAll": "Все версии",
+    "pastLoading": "Загрузка…",
+    "pastEmpty": "Нет доступных предыдущих версий.",
+    "pastUnavailable": "Проверьте подключение и снова откройте историю версий.",
+    "language": "Язык",
+    "auto": "Автоматически",
+    "help": "Справка",
+    "close": "Закрыть",
+    "installApple": "В Safari нажмите «Поделиться» → «На экран Домой» → «Добавить».",
+    "installAndroid": "В Chrome откройте меню ⋮, выберите «Установить» или «Добавить на главный экран» и следуйте инструкциям.",
+    "download": "Скачать HTML для работы офлайн",
+    "browserUpdates": "При каждом открытии браузер проверяет обновления.",
+    "updates": "Чтобы обновить установленное приложение, нажмите «Проверить и установить обновления». Новая версия откроется при следующем запуске.",
+    "downloadHelp": "Сохраните текущую версию в автономный HTML-файл. Скачивание не обновляет установленное приложение. После обновления скачайте файл снова.",
+    "fixedVersion": "HTML-файл не обновляется автоматически даже при подключении к интернету. Чтобы получить новую версию, скачайте файл ещё раз.",
+    "author": "TaiOne созвучно слову «Тайвань». Надеюсь, если вам понравятся эти маленькие инструменты, Тайвань тоже станет вам чуточку ближе.",
+    "feedback": "Сообщить о проблеме / идея / пожелание",
+    "clear": "Сброс",
+    "checkUpdate": "Проверить и установить обновления",
+    "checking": "Проверка…",
+    "latest": "У вас последняя версия.",
+    "updated": "Новая версия будет доступна при следующем запуске.",
+    "updateFailed": "Не удалось обновить. Проверьте подключение и повторите попытку.",
+    "upload": "Загрузить",
+    "dropHint": "Перетащите PNG, JPG, WebP или вставьте",
+    "sampleLabel": "Примеры",
+    "sampleBotanical": "Лист",
+    "sampleSketch": "Набросок",
+    "sampleBadge": "Эмблема",
+    "sampleMountain": "Цвет",
+    "viewSplit": "Сравнение",
+    "viewVector": "Вектор",
+    "viewOriginal": "Оригинал",
+    "viewOutline": "Контур",
+    "compareSlider": "Сравнить оригинал и вектор",
+    "zoomIn": "Увеличить",
+    "zoomOut": "Уменьшить",
+    "zoomFit": "Вписать",
+    "bgChecker": "Прозрачный",
+    "bgLight": "Светлый",
+    "bgDark": "Тёмный",
+    "modeMono": "Ч/Б",
+    "modeColor": "Цвет",
+    "threshold": "Порог",
+    "autoThreshold": "Авто",
+    "adaptiveThreshold": "Фото эскиза",
+    "invert": "Инверсия",
+    "inkColor": "Цвет заливки",
+    "colors": "Цвета",
+    "removeBg": "Без фона",
+    "smoothness": "Сглаживание",
+    "speckle": "Фильтр шума",
+    "advanced": "Дополнительно",
+    "cornerSharpness": "Острые углы",
+    "resolution": "Разрешение",
+    "showNodes": "Показать узлы",
+    "precision": "Короткие дроби",
+    "downloadSvg": "Скачать SVG",
+    "copySvg": "Копировать SVG",
+    "shareBtn": "Поделиться",
+    "resetBtn": "Сбросить",
+    "undo": "Отменить",
+    "copied": "SVG скопирован.",
+    "downloaded": "SVG скачан.",
+    "shared": "Отправлено.",
+    "shareCopied": "Ссылка скопирована.",
+    "shareTitle": "Настройки Трассировщика SVG",
+    "resetDone": "Настройки сброшены.",
+    "imageLoaded": "Изображение загружено локально.",
+    "imageFailed": "Не удалось прочитать файл. Нужен PNG, JPG или WebP.",
+    "copyFailed": "Копирование недоступно. Скачайте SVG.",
+    "emptySvg": "Контуры не найдены. Измените порог.",
+    "statsPaths": "{n} контуров",
+    "statsNodes": "{n} узлов",
+    "statsSize": "{s} KB",
+    "statsTime": "{ms} ms",
+    "privacyBadge": "100% локально · Без загрузки",
+    "helpTracing": "**Ч/Б** подходит для логотипов, **Фото эскиза** убирает тени, **Цвет** разделяет иконки по слоям.",
+    "helpCompare": "Двигайте ползунок **Сравнение**. Режим **Контур** и **Показать узлы** отображают геометрию.",
+    "helpShortcuts": "**Ctrl+V / ⌘V** — вставка, **Ctrl+S / ⌘S** — офлайн-копия, **?** — справка, **Esc** — закрыть.",
+    "helpPrivacy": "**Всё остаётся на устройстве.** Изображения не отправляются на сервер.",
+    "exploreMore": "Другие приложения TaiOne ↗",
+    "exploreMoreLabel": "Другие приложения TaiOne (новая вкладка)"
+  },
+  "tr": {
+    "name": "Türkçe",
+    "appName": "Vektör İzleyici",
+    "appDesc": "PNG ve JPG logo veya çizimleri tarayıcıda yerel olarak temiz SVG yollarına dönüştürün.",
+    "pastTitle": "Sürüm geçmişi",
+    "pastCurrent": "Geçerli sürüm",
+    "pastHint": "Ayarları ayrı tutulan sabit bir sürümü yeni sekmede açın veya HTML dosyasını indirin. Geçerli sürüm değişmez.",
+    "openPast": "Aç",
+    "savePast": "İndir",
+    "pastAll": "Tüm sürümleri göster",
+    "pastLoading": "Yükleniyor…",
+    "pastEmpty": "Önceki sürüm yok.",
+    "pastUnavailable": "Bağlantıyı kontrol edip sürüm geçmişini yeniden açın.",
+    "language": "Dil",
+    "auto": "Otomatik",
+    "help": "Yardım",
+    "close": "Kapat",
+    "installApple": "Safari’de Paylaş → Ana Ekrana Ekle → Ekle seçeneklerine dokunun.",
+    "installAndroid": "Chrome’da ⋮ menüsünü açın, Yükle veya Ana ekrana ekle seçeneğine dokunun ve talimatları izleyin.",
+    "download": "Çevrimdışı HTML dosyasını indir",
+    "browserUpdates": "Tarayıcı her açılışta güncellemeleri denetler.",
+    "updates": "Yüklü uygulamayı güncellemek için “Güncellemeleri denetle ve yükle” seçeneğine dokunun. Yeni sürüm bir sonraki açılışta etkinleşir.",
+    "downloadHelp": "Geçerli sürümü çevrimdışı HTML olarak kaydeder. Yüklü uygulama güncellenmez. Güncellemeden sonra dosyayı yeniden indirin.",
+    "fixedVersion": "HTML dosyası internete bağlıyken bile otomatik olarak güncellenmez. Yeni sürüm için dosyayı yeniden indirin.",
+    "author": "TaiOne, Tayvan gibi okunuyor. Umarım bu küçük araçları beğenir ve Tayvan’ı da biraz daha seversiniz.",
+    "feedback": "Sorun bildir / öneri / yeni uygulama isteği",
+    "clear": "Sıfırla",
+    "checkUpdate": "Güncellemeleri denetle ve yükle",
+    "checking": "Kontrol ediliyor…",
+    "latest": "Sürüm güncel.",
+    "updated": "Güncelleme bir sonraki açılışta uygulanacak.",
+    "updateFailed": "Güncelleme başarısız. Bağlantıyı kontrol edip tekrar deneyin.",
+    "upload": "Yükle",
+    "dropHint": "PNG, JPG, WebP bırakın veya yapıştırın",
+    "sampleLabel": "Örnekler",
+    "sampleBotanical": "Yaprak",
+    "sampleSketch": "Çizim",
+    "sampleBadge": "Amblem",
+    "sampleMountain": "Renkli",
+    "viewSplit": "Bölünmüş",
+    "viewVector": "Vektör",
+    "viewOriginal": "Orijinal",
+    "viewOutline": "Anahat",
+    "compareSlider": "Orijinal ve vektörü karşılaştır",
+    "zoomIn": "Yakınlaştır",
+    "zoomOut": "Uzaklaştır",
+    "zoomFit": "Sığdır",
+    "bgChecker": "Şeffaf",
+    "bgLight": "Açık",
+    "bgDark": "Koyu",
+    "modeMono": "S/B",
+    "modeColor": "Renkli",
+    "threshold": "Eşik",
+    "autoThreshold": "Oto",
+    "adaptiveThreshold": "Gölgeli çizim",
+    "invert": "Ters çevir",
+    "inkColor": "Renk",
+    "colors": "Renk sayısı",
+    "removeBg": "Arka planı sil",
+    "smoothness": "Yumuşaklık",
+    "speckle": "Gürültü filtresi",
+    "advanced": "Gelişmiş",
+    "cornerSharpness": "Köşe keskinliği",
+    "resolution": "Çözünürlük",
+    "showNodes": "Düğümleri göster",
+    "precision": "Kısa ondalık",
+    "downloadSvg": "SVG İndir",
+    "copySvg": "SVG Kopyala",
+    "shareBtn": "Paylaş",
+    "resetBtn": "Sıfırla",
+    "undo": "Geri al",
+    "copied": "SVG kopyalandı.",
+    "downloaded": "SVG indirildi.",
+    "shared": "Paylaşıldı.",
+    "shareCopied": "Bağlantı kopyalandı.",
+    "shareTitle": "Vektör İzleyici ayarı",
+    "resetDone": "Varsayılanlara döndü.",
+    "imageLoaded": "Görsel yerel olarak yüklendi.",
+    "imageFailed": "Dosya okunamadı. PNG, JPG veya WebP deneyin.",
+    "copyFailed": "Kopyalanamadı. SVG dosyasını indirin.",
+    "emptySvg": "Şekil bulunamadı. Eşiği ayarlayın.",
+    "statsPaths": "{n} yol",
+    "statsNodes": "{n} düğüm",
+    "statsSize": "{s} KB",
+    "statsTime": "{ms} ms",
+    "privacyBadge": "%100 yerel · Yükleme yok",
+    "helpTracing": "Logolar için **S/B**, gölgeli çizimler için **Gölgeli çizim**, çıkartmalar için **Renkli** modunu kullanın.",
+    "helpCompare": "Pikselleri ve eğrileri karşılaştırmak için **Bölünmüş** çubuğunu sürükleyin.",
+    "helpShortcuts": "**Ctrl+V / ⌘V** yapıştırır, **Ctrl+S / ⌘S** çevrimdışı kaydeder, **?** yardım, **Esc** kapatır.",
+    "helpPrivacy": "**Her şey cihazınızda kalır.** Görseller asla sunucuya gönderilmez.",
+    "exploreMore": "TaiOne’ın diğer uygulamaları ↗",
+    "exploreMoreLabel": "TaiOne’ın diğer uygulamaları (yeni sekme)"
+  },
+  "ar": {
+    "name": "العربية",
+    "appName": "متتبع المتجهات SVG",
+    "appDesc": "حوّل الشعارات والرسومات PNG وJPG إلى مسارات SVG نقية محليًا في المتصفح.",
+    "pastTitle": "سجل الإصدارات",
+    "pastCurrent": "الإصدار الحالي",
+    "pastHint": "افتح إصدارًا ثابتًا بإعدادات مستقلة في علامة تبويب جديدة أو نزّل ملف HTML. لن يتغير الإصدار الحالي.",
+    "openPast": "فتح",
+    "savePast": "تنزيل",
+    "pastAll": "عرض كل الإصدارات",
+    "pastLoading": "جارٍ التحميل…",
+    "pastEmpty": "لا توجد إصدارات سابقة متاحة.",
+    "pastUnavailable": "تحقق من الاتصال بالإنترنت وافتح سجل الإصدارات مجددًا.",
+    "language": "اللغة",
+    "auto": "تلقائي",
+    "help": "المساعدة",
+    "close": "إغلاق",
+    "installApple": "في Safari اختر مشاركة ← إضافة إلى الشاشة الرئيسية ← إضافة.",
+    "installAndroid": "في Chrome، افتح قائمة ⋮ واختر «تثبيت» أو «إضافة إلى الشاشة الرئيسية»، ثم اتبع التعليمات.",
+    "download": "تنزيل ملف HTML للعمل دون اتصال",
+    "browserUpdates": "يتحقق المتصفح من التحديثات عند كل فتح.",
+    "updates": "لتحديث التطبيق المثبّت، اختر «التحقق من التحديثات وتثبيتها». يسري التحديث عند فتح التطبيق مجددًا.",
+    "downloadHelp": "احفظ الإصدار الحالي كملف HTML للاستخدام دون اتصال. لا يؤدي التنزيل إلى تحديث التطبيق المثبّت. نزّل الملف مجددًا بعد التحديث.",
+    "fixedVersion": "لا يتحدّث ملف HTML تلقائيًا حتى عند الاتصال بالإنترنت. نزّله مرة أخرى للحصول على إصدار أحدث.",
+    "author": "يُشبه نطق TaiOne اسم تايوان. إذا أعجبتك هذه الأدوات الصغيرة، فأتمنى أن تحبّ تايوان أكثر قليلًا أيضًا.",
+    "feedback": "الإبلاغ عن مشكلة / اقتراح / أمنية",
+    "clear": "مسح",
+    "checkUpdate": "التحقق من التحديثات وتثبيتها",
+    "checking": "جارٍ التحقّق…",
+    "latest": "لديك أحدث إصدار.",
+    "updated": "سيُطبَّق التحديث عند فتح التطبيق في المرة القادمة.",
+    "updateFailed": "تعذّر التحديث. تحقّق من الاتصال وحاول مجددًا.",
+    "upload": "رفع",
+    "dropHint": "أفلت PNG أو JPG أو WebP أو الصق",
+    "sampleLabel": "أمثلة",
+    "sampleBotanical": "ورقة",
+    "sampleSketch": "رسم",
+    "sampleBadge": "شعار",
+    "sampleMountain": "ملوّن",
+    "viewSplit": "مقارنة",
+    "viewVector": "متجه",
+    "viewOriginal": "الأصل",
+    "viewOutline": "مخطط",
+    "compareSlider": "مقارنة الأصل بالمتجه",
+    "zoomIn": "تكبير",
+    "zoomOut": "تصغير",
+    "zoomFit": "ملاءمة",
+    "bgChecker": "شفاف",
+    "bgLight": "فاتح",
+    "bgDark": "داكن",
+    "modeMono": "أبيض/أسود",
+    "modeColor": "ملوّن",
+    "threshold": "العتبة",
+    "autoThreshold": "تلقائي",
+    "adaptiveThreshold": "تحسين الظلال",
+    "invert": "عكس",
+    "inkColor": "اللون",
+    "colors": "الألوان",
+    "removeBg": "إزالة الخلفية",
+    "smoothness": "النعومة",
+    "speckle": "تصفية الضجيج",
+    "advanced": "متقدم",
+    "cornerSharpness": "حدّة الزوايا",
+    "resolution": "الدقة",
+    "showNodes": "عرض العقد",
+    "precision": "أرقام مختصرة",
+    "downloadSvg": "تنزيل SVG",
+    "copySvg": "نسخ SVG",
+    "shareBtn": "مشاركة",
+    "resetBtn": "إعادة ضبط",
+    "undo": "تراجع",
+    "copied": "تم نسخ SVG.",
+    "downloaded": "تم تنزيل SVG.",
+    "shared": "تمت المشاركة.",
+    "shareCopied": "تم نسخ الرابط.",
+    "shareTitle": "إعدادات متتبع المتجهات SVG",
+    "resetDone": "تمت إعادة الإعدادات.",
+    "imageLoaded": "تم تحميل الصورة محليًا.",
+    "imageFailed": "تعذرت قراءة الملف. جرّب PNG أو JPG أو WebP.",
+    "copyFailed": "النسخ غير متاح. نزّل SVG.",
+    "emptySvg": "لا توجد أشكال. عدّل العتبة أو العكس.",
+    "statsPaths": "{n} مسار",
+    "statsNodes": "{n} عقدة",
+    "statsSize": "{s} KB",
+    "statsTime": "{ms} ms",
+    "privacyBadge": "محلي 100% · دون رفع",
+    "helpTracing": "استخدم **أبيض/أسود** للشعارات، و**تحسين الظلال** للرسومات الورقية، و**ملوّن** للملصقات.",
+    "helpCompare": "اسحب مقبض **مقارنة** لمشاهدة منحنيات بيزييه بوضوح.",
+    "helpShortcuts": "**Ctrl+V / ⌘V** للصق، **Ctrl+S / ⌘S** لحفظ نسخة دون اتصال، **?** للمساعدة، **Esc** للإغلاق.",
+    "helpPrivacy": "**كل شيء يبقى على جهازك.** لا يتم رفع أي صورة مطلقًا.",
+    "exploreMore": "تطبيقات أخرى من TaiOne ↗",
+    "exploreMoreLabel": "تطبيقات أخرى من TaiOne (علامة تبويب جديدة)"
+  },
+  "hi": {
+    "name": "हिन्दी",
+    "appName": "वेक्टर ट्रेसर SVG",
+    "appDesc": "ब्राउज़र में ही PNG/JPG लोगो और स्केच को साफ़ SVG पथों में बदलें।",
+    "pastTitle": "संस्करण इतिहास",
+    "pastCurrent": "मौजूदा संस्करण",
+    "pastHint": "अलग सेटिंग वाला पुराना संस्करण नए टैब में खोलें या HTML फ़ाइल डाउनलोड करें। यह अपने आप अपडेट नहीं होगा और मौजूदा संस्करण नहीं बदलेगा।",
+    "openPast": "खोलें",
+    "savePast": "डाउनलोड करें",
+    "pastAll": "सभी संस्करण दिखाएँ",
+    "pastLoading": "लोड हो रहा है…",
+    "pastEmpty": "कोई पुराना संस्करण उपलब्ध नहीं है।",
+    "pastUnavailable": "इंटरनेट कनेक्शन जाँचें और इतिहास फिर से खोलें।",
+    "language": "भाषा",
+    "auto": "स्वचालित",
+    "help": "सहायता",
+    "close": "बंद करें",
+    "installApple": "Safari में शेयर करें → होम स्क्रीन पर जोड़ें → जोड़ें पर टैप करें।",
+    "installAndroid": "Chrome में ⋮ मेन्यू खोलें, इंस्टॉल करें या होम स्क्रीन पर जोड़ें चुनें और निर्देशों का पालन करें।",
+    "download": "ऑफ़लाइन इस्तेमाल के लिए HTML डाउनलोड करें",
+    "browserUpdates": "ब्राउज़र हर बार खोलने पर अपडेट जाँचता है।",
+    "updates": "इंस्टॉल किए गए ऐप को अपडेट करने के लिए “अपडेट देखें और इंस्टॉल करें” चुनें। अगली बार खोलने पर नया संस्करण चलेगा।",
+    "downloadHelp": "मौजूदा संस्करण को ऑफ़लाइन HTML फ़ाइल में सहेजें। डाउनलोड से इंस्टॉल किया गया ऐप अपडेट नहीं होगा। अपडेट के बाद फ़ाइल फिर डाउनलोड करें।",
+    "fixedVersion": "इंटरनेट से जुड़े होने पर भी HTML फ़ाइल अपने आप अपडेट नहीं होती। नए संस्करण के लिए इसे दोबारा डाउनलोड करें।",
+    "author": "TaiOne सुनने में ताइवान जैसा लगता है। उम्मीद है कि अगर आपको ये छोटे-छोटे टूल पसंद आएँ, तो ताइवान भी थोड़ा और प्यारा लगेगा।",
+    "feedback": "समस्या रिपोर्ट / सुझाव / नए ऐप का अनुरोध",
+    "clear": "रीसेट",
+    "checkUpdate": "अपडेट देखें और इंस्टॉल करें",
+    "checking": "जाँच जारी है…",
+    "latest": "आपके पास नवीनतम संस्करण है।",
+    "updated": "अगली बार ऐप खोलने पर नया संस्करण लागू होगा।",
+    "updateFailed": "अपडेट नहीं हुआ। कनेक्शन जाँचकर फिर प्रयास करें।",
+    "upload": "अपलोड",
+    "dropHint": "PNG, JPG, WebP छोड़ें या पेस्ट करें",
+    "sampleLabel": "नमूने",
+    "sampleBotanical": "पत्ती",
+    "sampleSketch": "स्केच",
+    "sampleBadge": "प्रतीक",
+    "sampleMountain": "रंगीन",
+    "viewSplit": "तुलना",
+    "viewVector": "वेक्टर",
+    "viewOriginal": "मूल",
+    "viewOutline": "रेखाचित्र",
+    "compareSlider": "मूल और वेक्टर की तुलना करें",
+    "zoomIn": "ज़ूम इन",
+    "zoomOut": "ज़ूम आउट",
+    "zoomFit": "फ़िट",
+    "bgChecker": "पारदर्शी",
+    "bgLight": "हल्का",
+    "bgDark": "गहरा",
+    "modeMono": "B&W",
+    "modeColor": "रंगीन",
+    "threshold": "थ्रेशोल्ड",
+    "autoThreshold": "ऑटो",
+    "adaptiveThreshold": "छाया सुधार",
+    "invert": "उलटें",
+    "inkColor": "रंग",
+    "colors": "रंग संख्या",
+    "removeBg": "बैकग्राउंड हटाएँ",
+    "smoothness": "चिकनापन",
+    "speckle": "शोर फ़िल्टर",
+    "advanced": "उन्नत",
+    "cornerSharpness": "कोनों की तीक्ष्णता",
+    "resolution": "आकार",
+    "showNodes": "नोड दिखाएँ",
+    "precision": "छोटे दशमलव",
+    "downloadSvg": "SVG डाउनलोड",
+    "copySvg": "SVG कॉपी",
+    "shareBtn": "शेयर",
+    "resetBtn": "रीसेट",
+    "undo": "पूर्ववत",
+    "copied": "SVG कॉपी हुआ।",
+    "downloaded": "SVG डाउनलोड हुआ।",
+    "shared": "शेयर किया गया।",
+    "shareCopied": "लिंक कॉपी हुआ।",
+    "shareTitle": "वेक्टर ट्रेसर सेटिंग",
+    "resetDone": "डिफ़ॉल्ट पर लौटा।",
+    "imageLoaded": "छवि स्थानीय रूप से लोड हुई।",
+    "imageFailed": "फ़ाइल नहीं पढ़ी जा सकी। PNG, JPG या WebP आज़माएँ।",
+    "copyFailed": "कॉपी उपलब्ध नहीं। SVG डाउनलोड करें।",
+    "emptySvg": "कोई आकृति नहीं मिली। थ्रेशोल्ड बदलें।",
+    "statsPaths": "{n} पथ",
+    "statsNodes": "{n} नोड",
+    "statsSize": "{s} KB",
+    "statsTime": "{ms} ms",
+    "privacyBadge": "100% स्थानीय · कोई अपलोड नहीं",
+    "helpTracing": "लोगो के लिए **B&W**, कागज़ की फ़ोटो के लिए **छाया सुधार**, और स्टिकर के लिए **रंगीन** चुनें।",
+    "helpCompare": "पिक्सेल और बेज़ियर वक्र देखने के लिए **तुलना** स्लाइडर खींचें।",
+    "helpShortcuts": "**Ctrl+V / ⌘V** पेस्ट, **Ctrl+S / ⌘S** ऑफ़लाइन सहेजें, **?** मदद, **Esc** बंद करें।",
+    "helpPrivacy": "**सब कुछ आपके डिवाइस पर रहता है।** कोई भी छवि अपलोड नहीं होती।",
+    "exploreMore": "TaiOne के अन्य ऐप देखें ↗",
+    "exploreMoreLabel": "TaiOne के अन्य ऐप देखें (नया टैब)"
+  },
+  "bn": {
+    "name": "বাংলা",
+    "appName": "ভেক্টর ট্রেসার SVG",
+    "appDesc": "ব্রাউজারেই PNG/JPG লোগো ও স্কেচ পরিচ্ছন্ন SVG পাথে রূপান্তর করুন।",
+    "pastTitle": "সংস্করণের ইতিহাস",
+    "pastCurrent": "বর্তমান সংস্করণ",
+    "pastHint": "আলাদা সেটিংসসহ পুরোনো সংস্করণ নতুন ট্যাবে খুলুন বা HTML ফাইল ডাউনলোড করুন। এটি নিজে থেকে আপডেট হবে না এবং বর্তমান সংস্করণ বদলাবে না।",
+    "openPast": "খুলুন",
+    "savePast": "ডাউনলোড",
+    "pastAll": "সব সংস্করণ দেখুন",
+    "pastLoading": "লোড হচ্ছে…",
+    "pastEmpty": "কোনো পুরোনো সংস্করণ নেই।",
+    "pastUnavailable": "ইন্টারনেট সংযোগ দেখে আবার ইতিহাস খুলুন।",
+    "language": "ভাষা",
+    "auto": "স্বয়ংক্রিয়",
+    "help": "সহায়তা",
+    "close": "বন্ধ করুন",
+    "installApple": "Safari-তে শেয়ার → হোম স্ক্রিনে যোগ করুন → যোগ করুন চাপুন।",
+    "installAndroid": "Chrome-এ ⋮ মেনু খুলুন, ইনস্টল করুন বা হোম স্ক্রিনে যোগ করুন বেছে নিন এবং নির্দেশনা অনুসরণ করুন।",
+    "download": "অফলাইনে ব্যবহারের জন্য HTML ডাউনলোড করুন",
+    "browserUpdates": "ব্রাউজার প্রতিবার খোলার সময় আপডেট খোঁজে।",
+    "updates": "ইনস্টল করা অ্যাপ আপডেট করতে “আপডেট খুঁজুন ও ইনস্টল করুন” বেছে নিন। পরের বার খুললে নতুন সংস্করণ চালু হবে।",
+    "downloadHelp": "বর্তমান সংস্করণ অফলাইন HTML ফাইল হিসেবে রাখুন। ডাউনলোড করলে ইনস্টল করা অ্যাপ আপডেট হয় না। আপডেটের পর আবার ডাউনলোড করুন।",
+    "fixedVersion": "ইন্টারনেট সংযোগ থাকলেও HTML ফাইল নিজে থেকে আপডেট হয় না। নতুন সংস্করণের জন্য আবার ডাউনলোড করুন।",
+    "author": "TaiOne নামটি শুনতে তাইওয়ানের মতো। আশা করি এই ছোট ছোট টুলগুলো আপনার ভালো লাগলে তাইওয়ানকেও আরেকটু বেশি ভালো লাগবে।",
+    "feedback": "সমস্যা জানান / পরামর্শ / নতুন অ্যাপের অনুরোধ",
+    "clear": "মুছুন",
+    "checkUpdate": "আপডেট খুঁজুন ও ইনস্টল করুন",
+    "checking": "যাচাই চলছে…",
+    "latest": "আপনার কাছে সর্বশেষ সংস্করণ আছে।",
+    "updated": "পরের বার অ্যাপ খুললে নতুন সংস্করণ চালু হবে।",
+    "updateFailed": "আপডেট হয়নি। সংযোগ দেখে আবার চেষ্টা করুন।",
+    "upload": "আপলোড",
+    "dropHint": "PNG, JPG, WebP দিন বা পেস্ট করুন",
+    "sampleLabel": "নমুনা",
+    "sampleBotanical": "পাতা",
+    "sampleSketch": "স্কেচ",
+    "sampleBadge": "প্রতীক",
+    "sampleMountain": "রঙিন",
+    "viewSplit": "তুলনা",
+    "viewVector": "ভেক্টর",
+    "viewOriginal": "মূল",
+    "viewOutline": "আউটলাইন",
+    "compareSlider": "মূল ও ভেক্টর তুলনা করুন",
+    "zoomIn": "বড়",
+    "zoomOut": "ছোট",
+    "zoomFit": "ফিট",
+    "bgChecker": "স্বচ্ছ",
+    "bgLight": "হালকা",
+    "bgDark": "গাঢ়",
+    "modeMono": "সাদা-কালো",
+    "modeColor": "রঙিন",
+    "threshold": "থ্রেশহোল্ড",
+    "autoThreshold": "অটো",
+    "adaptiveThreshold": "ছায়া ঠিক",
+    "invert": "উল্টান",
+    "inkColor": "রং",
+    "colors": "রং সংখ্যা",
+    "removeBg": "ব্যাকগ্রাউন্ড বাদ",
+    "smoothness": "মসৃণতা",
+    "speckle": "নয়েজ ফিল্টার",
+    "advanced": "উন্নত",
+    "cornerSharpness": "কোণার ধার",
+    "resolution": "আকার",
+    "showNodes": "নোড দেখান",
+    "precision": "সংক্ষিপ্ত দশমিক",
+    "downloadSvg": "SVG ডাউনলোড",
+    "copySvg": "SVG কপি",
+    "shareBtn": "শেয়ার",
+    "resetBtn": "রিসেট",
+    "undo": "পূর্বাবস্থা",
+    "copied": "SVG কপি হয়েছে।",
+    "downloaded": "SVG ডাউনলোড হয়েছে।",
+    "shared": "শেয়ার হয়েছে।",
+    "shareCopied": "লিংক কপি হয়েছে।",
+    "shareTitle": "ভেক্টর ট্রেসার সেটিংস",
+    "resetDone": "ডিফল্ট ফিরে এসেছে।",
+    "imageLoaded": "ছবি লোকালি লোড হয়েছে।",
+    "imageFailed": "ফাইল পড়া যায়নি। PNG, JPG বা WebP দিন।",
+    "copyFailed": "কপি সম্ভব নয়। SVG ডাউনলোড করুন।",
+    "emptySvg": "কোনো আকৃতি পাওয়া যায়নি।",
+    "statsPaths": "{n} পাথ",
+    "statsNodes": "{n} নোড",
+    "statsSize": "{s} KB",
+    "statsTime": "{ms} ms",
+    "privacyBadge": "১০০% লোকাল · আপলোড নেই",
+    "helpTracing": "লোগোর জন্য **সাদা-কালো**, ছায়াসহ স্কেচে **ছায়া ঠিক**, স্টিকারে **রঙিন** ব্যবহার করুন।",
+    "helpCompare": "পিক্সেল ও বেজিয়ার কার্ভ দেখতে **তুলনা** স্লাইডার টানুন।",
+    "helpShortcuts": "**Ctrl+V / ⌘V** পেস্ট, **Ctrl+S / ⌘S** অফলাইন সংরক্ষণ, **?** সাহায্য, **Esc** বন্ধ।",
+    "helpPrivacy": "**সবকিছু আপনার ডিভাইসেই থাকে।** কোনো ছবি আপলোড হয় না।",
+    "exploreMore": "TaiOne-এর আরও অ্যাপ দেখুন ↗",
+    "exploreMoreLabel": "TaiOne-এর আরও অ্যাপ দেখুন (নতুন ট্যাব)"
+  },
+  "id": {
+    "name": "Bahasa Indonesia",
+    "appName": "Pelacak Vektor SVG",
+    "appDesc": "Ubah logo dan sketsa PNG/JPG menjadi jalur SVG rapi secara lokal di browser.",
+    "pastTitle": "Riwayat versi",
+    "pastCurrent": "Versi saat ini",
+    "pastHint": "Buka versi tetap di tab baru dengan pengaturan terpisah atau unduh file HTML. Versi saat ini tidak berubah.",
+    "openPast": "Buka",
+    "savePast": "Unduh",
+    "pastAll": "Tampilkan semua versi",
+    "pastLoading": "Memuat…",
+    "pastEmpty": "Belum ada versi sebelumnya.",
+    "pastUnavailable": "Periksa koneksi internet dan buka kembali riwayat versi.",
+    "language": "Bahasa",
+    "auto": "Otomatis",
+    "help": "Bantuan",
+    "close": "Tutup",
+    "installApple": "Di Safari, ketuk Bagikan → Tambah ke Layar Utama → Tambah.",
+    "installAndroid": "Di Chrome, buka menu ⋮, pilih Instal atau Tambahkan ke layar utama, lalu ikuti petunjuknya.",
+    "download": "Unduh HTML untuk penggunaan offline",
+    "browserUpdates": "Browser memeriksa pembaruan setiap kali dibuka.",
+    "updates": "Untuk memperbarui aplikasi terinstal, pilih “Periksa dan instal pembaruan”. Versi baru berlaku saat aplikasi dibuka kembali.",
+    "downloadHelp": "Simpan versi saat ini sebagai HTML luring. Unduhan tidak memperbarui aplikasi terinstal. Unduh kembali setelah memperbarui aplikasi.",
+    "fixedVersion": "File HTML tidak diperbarui otomatis meskipun terhubung ke internet. Unduh lagi untuk mendapatkan versi yang lebih baru.",
+    "author": "TaiOne terdengar seperti Taiwan. Jika Anda menyukai alat-alat kecil ini, semoga Anda juga makin menyukai Taiwan.",
+    "feedback": "Laporkan masalah / saran / ide aplikasi",
+    "clear": "Hapus",
+    "checkUpdate": "Periksa dan instal pembaruan",
+    "checking": "Memeriksa…",
+    "latest": "Versi sudah terbaru.",
+    "updated": "Pembaruan akan diterapkan saat aplikasi dibuka kembali.",
+    "updateFailed": "Pembaruan gagal. Periksa koneksi dan coba lagi.",
+    "upload": "Unggah",
+    "dropHint": "Letakkan PNG, JPG, WebP atau tempel",
+    "sampleLabel": "Contoh",
+    "sampleBotanical": "Daun",
+    "sampleSketch": "Sketsa",
+    "sampleBadge": "Emblem",
+    "sampleMountain": "Warna",
+    "viewSplit": "Banding",
+    "viewVector": "Vektor",
+    "viewOriginal": "Asli",
+    "viewOutline": "Garis",
+    "compareSlider": "Bandingkan asli dan vektor",
+    "zoomIn": "Perbesar",
+    "zoomOut": "Perkecil",
+    "zoomFit": "Pas",
+    "bgChecker": "Transparan",
+    "bgLight": "Terang",
+    "bgDark": "Gelap",
+    "modeMono": "H/P",
+    "modeColor": "Warna",
+    "threshold": "Ambang",
+    "autoThreshold": "Otomatis",
+    "adaptiveThreshold": "Foto sketsa",
+    "invert": "Balik",
+    "inkColor": "Warna",
+    "colors": "Jumlah warna",
+    "removeBg": "Hapus latar",
+    "smoothness": "Kehalusan",
+    "speckle": "Filter bintik",
+    "advanced": "Lanjutan",
+    "cornerSharpness": "Ketajaman sudut",
+    "resolution": "Resolusi",
+    "showNodes": "Tampilkan simpul",
+    "precision": "Desimal ringkas",
+    "downloadSvg": "Unduh SVG",
+    "copySvg": "Salin SVG",
+    "shareBtn": "Bagikan",
+    "resetBtn": "Reset",
+    "undo": "Urungkan",
+    "copied": "SVG disalin.",
+    "downloaded": "SVG diunduh.",
+    "shared": "Dibagikan.",
+    "shareCopied": "Tautan disalin.",
+    "shareTitle": "Setelan Pelacak Vektor SVG",
+    "resetDone": "Kembali ke awal.",
+    "imageLoaded": "Gambar dimuat secara lokal.",
+    "imageFailed": "File tidak terbaca. Coba PNG, JPG, atau WebP.",
+    "copyFailed": "Tidak bisa menyalin. Unduh SVG.",
+    "emptySvg": "Bentuk tidak terdeteksi. Atur ambang.",
+    "statsPaths": "{n} jalur",
+    "statsNodes": "{n} simpul",
+    "statsSize": "{s} KB",
+    "statsTime": "{ms} ms",
+    "privacyBadge": "100% lokal · Tanpa unggah",
+    "helpTracing": "Gunakan **H/P** untuk logo, **Foto sketsa** untuk bayangan kertas, dan **Warna** untuk stiker.",
+    "helpCompare": "Geser **Banding** untuk melihat piksel vs kurva Bézier.",
+    "helpShortcuts": "**Ctrl+V / ⌘V** tempel, **Ctrl+S / ⌘S** simpan offline, **?** bantuan, **Esc** tutup.",
+    "helpPrivacy": "**Semua diproses di perangkat Anda.** Gambar tidak pernah diunggah.",
+    "exploreMore": "Aplikasi TaiOne lainnya ↗",
+    "exploreMoreLabel": "Aplikasi TaiOne lainnya (tab baru)"
+  },
+  "vi": {
+    "name": "Tiếng Việt",
+    "appName": "Chuyển ảnh sang SVG",
+    "appDesc": "Chuyển logo và phác thảo PNG/JPG thành đường dẫn SVG mượt mà ngay trên trình duyệt.",
+    "pastTitle": "Lịch sử phiên bản",
+    "pastCurrent": "Phiên bản hiện tại",
+    "pastHint": "Mở phiên bản cố định trong thẻ mới với cài đặt riêng hoặc tải tệp HTML. Phiên bản hiện tại không thay đổi.",
+    "openPast": "Mở",
+    "savePast": "Tải xuống",
+    "pastAll": "Hiện tất cả phiên bản",
+    "pastLoading": "Đang tải…",
+    "pastEmpty": "Chưa có phiên bản cũ.",
+    "pastUnavailable": "Kiểm tra kết nối rồi mở lại lịch sử phiên bản.",
+    "language": "Ngôn ngữ",
+    "auto": "Tự động",
+    "help": "Hướng dẫn",
+    "close": "Đóng",
+    "installApple": "Trong Safari, chạm Chia sẻ → Thêm vào MH chính → Thêm.",
+    "installAndroid": "Trong Chrome, mở trình đơn ⋮, chọn Cài đặt hoặc Thêm vào màn hình chính rồi làm theo hướng dẫn.",
+    "download": "Tải tệp HTML dùng ngoại tuyến",
+    "browserUpdates": "Trình duyệt kiểm tra cập nhật mỗi khi mở.",
+    "updates": "Để cập nhật ứng dụng đã cài, chọn “Kiểm tra và cài đặt bản cập nhật”. Phiên bản mới có hiệu lực vào lần mở tiếp theo.",
+    "downloadHelp": "Lưu phiên bản hiện tại dưới dạng HTML ngoại tuyến. Việc tải xuống không cập nhật ứng dụng đã cài. Hãy tải lại tệp sau khi cập nhật.",
+    "fixedVersion": "Tệp HTML không tự cập nhật ngay cả khi có mạng. Hãy tải lại để dùng phiên bản mới hơn.",
+    "author": "TaiOne nghe gần giống Taiwan, tên tiếng Anh của Đài Loan. Nếu bạn thích những công cụ nhỏ này, hy vọng bạn cũng sẽ yêu Đài Loan thêm một chút.",
+    "feedback": "Báo lỗi / góp ý / đề xuất ứng dụng",
+    "clear": "Xóa",
+    "checkUpdate": "Kiểm tra và cài đặt bản cập nhật",
+    "checking": "Đang kiểm tra…",
+    "latest": "Bạn đang dùng phiên bản mới nhất.",
+    "updated": "Bản cập nhật sẽ có hiệu lực khi mở ứng dụng lần tới.",
+    "updateFailed": "Không thể cập nhật. Hãy kiểm tra kết nối và thử lại.",
+    "upload": "Tải ảnh",
+    "dropHint": "Thả PNG, JPG, WebP hoặc dán",
+    "sampleLabel": "Mẫu",
+    "sampleBotanical": "Lá cây",
+    "sampleSketch": "Phác thảo",
+    "sampleBadge": "Biểu trưng",
+    "sampleMountain": "Màu sắc",
+    "viewSplit": "So sánh",
+    "viewVector": "Vector",
+    "viewOriginal": "Ảnh gốc",
+    "viewOutline": "Viền nét",
+    "compareSlider": "So sánh ảnh gốc và vector",
+    "zoomIn": "Phóng to",
+    "zoomOut": "Thu nhỏ",
+    "zoomFit": "Vừa khung",
+    "bgChecker": "Trong suốt",
+    "bgLight": "Sáng",
+    "bgDark": "Tối",
+    "modeMono": "Đen trắng",
+    "modeColor": "Màu",
+    "threshold": "Ngưỡng",
+    "autoThreshold": "Tự động",
+    "adaptiveThreshold": "Khử bóng",
+    "invert": "Đảo màu",
+    "inkColor": "Màu nét",
+    "colors": "Số màu",
+    "removeBg": "Xóa nền",
+    "smoothness": "Độ mượt",
+    "speckle": "Lọc nhiễu",
+    "advanced": "Nâng cao",
+    "cornerSharpness": "Giữ góc sắc",
+    "resolution": "Độ phân giải",
+    "showNodes": "Hiện nút",
+    "precision": "Rút gọn số",
+    "downloadSvg": "Tải SVG",
+    "copySvg": "Chép SVG",
+    "shareBtn": "Chia sẻ",
+    "resetBtn": "Đặt lại",
+    "undo": "Hoàn tác",
+    "copied": "Đã chép SVG.",
+    "downloaded": "Đã tải SVG.",
+    "shared": "Đã chia sẻ.",
+    "shareCopied": "Đã chép liên kết.",
+    "shareTitle": "Cấu hình Chuyển ảnh sang SVG",
+    "resetDone": "Đã đặt lại mặc định.",
+    "imageLoaded": "Đã nạp ảnh cục bộ.",
+    "imageFailed": "Không đọc được tệp. Hãy thử PNG, JPG hoặc WebP.",
+    "copyFailed": "Không chép được. Hãy tải SVG.",
+    "emptySvg": "Không tìm thấy hình khối.",
+    "statsPaths": "{n} đường",
+    "statsNodes": "{n} nút",
+    "statsSize": "{s} KB",
+    "statsTime": "{ms} ms",
+    "privacyBadge": "100% cục bộ · Không tải lên",
+    "helpTracing": "Dùng **Đen trắng** cho logo, **Khử bóng** cho ảnh chụp giấy và **Màu** cho nhãn dán.",
+    "helpCompare": "Kéo thanh **So sánh** để xem điểm ảnh và đường Bézier.",
+    "helpShortcuts": "**Ctrl+V / ⌘V** dán ảnh, **Ctrl+S / ⌘S** lưu ngoại tuyến, **?** hướng dẫn, **Esc** đóng.",
+    "helpPrivacy": "**Mọi thứ ở lại trên thiết bị.** Ảnh không bao giờ bị tải lên.",
+    "exploreMore": "Xem thêm ứng dụng của TaiOne ↗",
+    "exploreMoreLabel": "Xem thêm ứng dụng của TaiOne (thẻ mới)"
+  },
+  "th": {
+    "name": "ไทย",
+    "appName": "ตัวแปลงภาพเป็น SVG",
+    "appDesc": "แปลงโลโก้และภาพร่าง PNG/JPG เป็นเส้นเวกเตอร์ SVG บนเบราว์เซอร์ของคุณ",
+    "pastTitle": "ประวัติเวอร์ชัน",
+    "pastCurrent": "เวอร์ชันปัจจุบัน",
+    "pastHint": "เปิดเวอร์ชันเก่าที่ไม่อัปเดตอัตโนมัติในแท็บใหม่โดยแยกการตั้งค่า หรือดาวน์โหลดไฟล์ HTML เวอร์ชันปัจจุบันจะไม่เปลี่ยนแปลง",
+    "openPast": "เปิด",
+    "savePast": "ดาวน์โหลด",
+    "pastAll": "แสดงทุกเวอร์ชัน",
+    "pastLoading": "กำลังโหลด…",
+    "pastEmpty": "ไม่มีเวอร์ชันเก่าให้ใช้",
+    "pastUnavailable": "ตรวจสอบการเชื่อมต่อแล้วเปิดประวัติเวอร์ชันอีกครั้ง",
+    "language": "ภาษา",
+    "auto": "อัตโนมัติ",
+    "help": "วิธีใช้",
+    "close": "ปิด",
+    "installApple": "ใน Safari แตะแชร์ → เพิ่มไปยังหน้าจอโฮม → เพิ่ม",
+    "installAndroid": "ใน Chrome ให้เปิดเมนู ⋮ เลือกติดตั้งหรือเพิ่มลงในหน้าจอหลัก แล้วทำตามคำแนะนำ",
+    "download": "ดาวน์โหลด HTML สำหรับใช้ออฟไลน์",
+    "browserUpdates": "เบราว์เซอร์จะตรวจสอบการอัปเดตทุกครั้งที่เปิด",
+    "updates": "หากต้องการอัปเดตแอปที่ติดตั้ง ให้เลือก “ตรวจสอบและติดตั้งการอัปเดต” เวอร์ชันใหม่จะมีผลเมื่อเปิดครั้งถัดไป",
+    "downloadHelp": "บันทึกเวอร์ชันปัจจุบันเป็นไฟล์ HTML ออฟไลน์ การดาวน์โหลดจะไม่อัปเดตแอปที่ติดตั้ง โปรดดาวน์โหลดไฟล์อีกครั้งหลังอัปเดต",
+    "fixedVersion": "ไฟล์ HTML จะไม่อัปเดตอัตโนมัติแม้จะเชื่อมต่ออินเทอร์เน็ต หากต้องการเวอร์ชันใหม่ ให้ดาวน์โหลดอีกครั้ง",
+    "author": "TaiOne ออกเสียงคล้ายกับคำว่าไต้หวัน ถ้าคุณชอบเครื่องมือเล็ก ๆ เหล่านี้ ก็หวังว่าคุณจะชอบไต้หวันมากขึ้นอีกนิดด้วย",
+    "feedback": "แจ้งปัญหา / ข้อเสนอแนะ / ขอแอปใหม่",
+    "clear": "ล้าง",
+    "checkUpdate": "ตรวจสอบและติดตั้งการอัปเดต",
+    "checking": "กำลังตรวจสอบ…",
+    "latest": "คุณใช้เวอร์ชันล่าสุดแล้ว",
+    "updated": "เวอร์ชันใหม่จะมีผลเมื่อเปิดแอปครั้งถัดไป",
+    "updateFailed": "อัปเดตไม่สำเร็จ โปรดตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง",
+    "upload": "อัปโหลด",
+    "dropHint": "วาง PNG, JPG, WebP หรือกดวาง",
+    "sampleLabel": "ตัวอย่าง",
+    "sampleBotanical": "ใบไม้",
+    "sampleSketch": "ภาพร่าง",
+    "sampleBadge": "ตราสัญลักษณ์",
+    "sampleMountain": "สีสัน",
+    "viewSplit": "เทียบ",
+    "viewVector": "เวกเตอร์",
+    "viewOriginal": "ต้นฉบับ",
+    "viewOutline": "โครงเส้น",
+    "compareSlider": "เปรียบเทียบต้นฉบับกับเวกเตอร์",
+    "zoomIn": "ขยาย",
+    "zoomOut": "ย่อ",
+    "zoomFit": "พอดี",
+    "bgChecker": "โปร่งใส",
+    "bgLight": "สว่าง",
+    "bgDark": "มืด",
+    "modeMono": "ขาวดำ",
+    "modeColor": "สี",
+    "threshold": "เกณฑ์",
+    "autoThreshold": "อัตโนมัติ",
+    "adaptiveThreshold": "ลดเงา",
+    "invert": "กลับสี",
+    "inkColor": "สีเส้น",
+    "colors": "จำนวนสี",
+    "removeBg": "ลบพื้นหลัง",
+    "smoothness": "ความเรียบ",
+    "speckle": "กรองจุดรบกวน",
+    "advanced": "ขั้นสูง",
+    "cornerSharpness": "คงมุมคม",
+    "resolution": "ขนาดประมวลผล",
+    "showNodes": "แสดงโหนด",
+    "precision": "ทศนิยมสั้น",
+    "downloadSvg": "ดาวน์โหลด SVG",
+    "copySvg": "คัดลอก SVG",
+    "shareBtn": "แชร์",
+    "resetBtn": "รีเซ็ต",
+    "undo": "เลิกทำ",
+    "copied": "คัดลอก SVG แล้ว",
+    "downloaded": "ดาวน์โหลด SVG แล้ว",
+    "shared": "แชร์แล้ว",
+    "shareCopied": "คัดลอกลิงก์แล้ว",
+    "shareTitle": "ค่าตั้งตัวแปลงภาพเป็น SVG",
+    "resetDone": "รีเซ็ตเป็นค่าเริ่มต้นแล้ว",
+    "imageLoaded": "โหลดภาพในเครื่องแล้ว",
+    "imageFailed": "อ่านไฟล์ไม่ได้ ลอง PNG, JPG หรือ WebP",
+    "copyFailed": "คัดลอกไม่ได้ โปรดดาวน์โหลด SVG",
+    "emptySvg": "ไม่พบรูปร่าง ลองปรับเกณฑ์",
+    "statsPaths": "{n} เส้นทาง",
+    "statsNodes": "{n} โหนด",
+    "statsSize": "{s} KB",
+    "statsTime": "{ms} ms",
+    "privacyBadge": "ทำงานในเครื่อง 100% · ไม่อัปโหลด",
+    "helpTracing": "ใช้ **ขาวดำ** สำหรับโลโก้ **ลดเงา** สำหรับภาพถ่ายกระดาษ และ **สี** สำหรับสติกเกอร์",
+    "helpCompare": "ลากแถบ **เทียบ** เพื่อดูพิกเซลเทียบกับเส้นโค้งเบซิเยร์",
+    "helpShortcuts": "**Ctrl+V / ⌘V** วางภาพ, **Ctrl+S / ⌘S** บันทึกออฟไลน์, **?** ช่วยเหลือ, **Esc** ปิด",
+    "helpPrivacy": "**ทุกอย่างอยู่บนเครื่องของคุณ** ไม่มีการอัปโหลดรูปภาพ",
+    "exploreMore": "ดูแอปอื่นของ TaiOne ↗",
+    "exploreMoreLabel": "ดูแอปอื่นของ TaiOne (แท็บใหม่)"
+  }
+};
+
+function matchLanguage(tag) {
+  if (!tag) return;
+  const [base, ...parts] = tag.toLowerCase().replaceAll('_', '-').split('-');
+  if (base === 'zh') {
+    if (parts.includes('hant')) return 'zh-TW';
+    if (parts.includes('hans')) return 'zh-CN';
+    return parts.some(part => ['tw', 'hk', 'mo'].includes(part)) ? 'zh-TW' : 'zh-CN';
+  }
+  if (Object.hasOwn(messages, base)) return base;
+}
+
+function detectLanguage(preferences, language) {
+  const primary = preferences?.[0] || language;
+  return matchLanguage(primary) || 'en';
+}
+
+if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, detectLanguage };
+</script>
+<script>
+'use strict';
+
+// Pure-frontend bitmap-to-SVG vectorization engine.
+// Zero dependencies, typed-array iterative algorithms (iOS Safari safe).
+(function (root) {
+  function clamp(v, min, max) {
+    return v < min ? min : v > max ? max : v;
+  }
+
+  function rgbToHex(r, g, b) {
+    const h = n => clamp(Math.round(n), 0, 255).toString(16).padStart(2, '0');
+    return '#' + h(r) + h(g) + h(b);
+  }
+
+  function luminance(r, g, b) {
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  }
+
+  // Compute grayscale buffer (Float32-free Uint8Array) from RGBA ImageData.
+  function toGrayscale(rgba, width, height) {
+    const count = width * height;
+    const gray = new Uint8Array(count);
+    const alpha = new Uint8Array(count);
+    for (let i = 0; i < count; i++) {
+      const o = i * 4;
+      gray[i] = Math.round(luminance(rgba[o], rgba[o + 1], rgba[o + 2]));
+      alpha[i] = rgba[o + 3];
+    }
+    return { gray, alpha };
+  }
+
+  // Gentle 3x3 weighted Gaussian-like blur to suppress JPG noise & paper grain.
+  function blurGray(gray, alpha, width, height) {
+    const out = new Uint8Array(width * height);
+    for (let y = 0; y < height; y++) {
+      const y0 = Math.max(0, y - 1);
+      const y1 = Math.min(height - 1, y + 1);
+      for (let x = 0; x < width; x++) {
+        const idx = y * width + x;
+        if (alpha[idx] < 128) {
+          out[idx] = gray[idx];
+          continue;
+        }
+        const x0 = Math.max(0, x - 1);
+        const x1 = Math.min(width - 1, x + 1);
+        let sum = 0, wsum = 0;
+        const sample = (sx, sy, w) => {
+          const si = sy * width + sx;
+          if (alpha[si] >= 128) { sum += gray[si] * w; wsum += w; }
+        };
+        sample(x0, y0, 1); sample(x, y0, 2); sample(x1, y0, 1);
+        sample(x0, y, 2);  sample(x, y, 4);  sample(x1, y, 2);
+        sample(x0, y1, 1); sample(x, y1, 2); sample(x1, y1, 1);
+        out[idx] = wsum ? Math.round(sum / wsum) : gray[idx];
+      }
+    }
+    return out;
+  }
+
+  // Otsu automatic global threshold ignoring transparent pixels.
+  function otsuThreshold(gray, alpha) {
+    const hist = new Uint32Array(256);
+    let total = 0;
+    for (let i = 0; i < gray.length; i++) {
+      if (alpha[i] >= 128) {
+        hist[gray[i]]++;
+        total++;
+      }
+    }
+    if (!total) return 128;
+    let sum = 0;
+    for (let t = 0; t < 256; t++) sum += t * hist[t];
+    let sumB = 0, wB = 0, maxVar = -1, best = 128;
+    for (let t = 0; t < 256; t++) {
+      wB += hist[t];
+      if (!wB) continue;
+      const wF = total - wB;
+      if (!wF) break;
+      sumB += t * hist[t];
+      const mB = sumB / wB;
+      const mF = (sum - sumB) / wF;
+      const between = wB * wF * (mB - mF) * (mB - mF);
+      if (between > maxVar) {
+        maxVar = between;
+        best = t;
+      }
+    }
+    return best;
+  }
+
+  // Fast integral-image adaptive mean threshold for photographed sketches with shadows.
+  function buildAdaptiveMask(gray, alpha, width, height, thresholdVal, invert) {
+    const count = width * height;
+    const mask = new Uint8Array(count);
+    const iw = width + 1;
+    const integral = new Float64Array(iw * (height + 1));
+    const counts = new Uint32Array(iw * (height + 1));
+    for (let y = 0; y < height; y++) {
+      let rowSum = 0, rowCnt = 0;
+      const rowOff = (y + 1) * iw;
+      const prevOff = y * iw;
+      const gOff = y * width;
+      for (let x = 0; x < width; x++) {
+        const idx = gOff + x;
+        if (alpha[idx] >= 128) { rowSum += gray[idx]; rowCnt++; }
+        integral[rowOff + x + 1] = integral[prevOff + x + 1] + rowSum;
+        counts[rowOff + x + 1] = counts[prevOff + x + 1] + rowCnt;
+      }
+    }
+    const radius = clamp(Math.round(Math.min(width, height) * 0.045), 10, 40);
+    // Map slider 0..255 (center 128) to local offset bias (-22 .. +38).
+    const bias = Math.round(((128 - thresholdVal) / 128) * 28) + 12;
+    for (let y = 0; y < height; y++) {
+      const y0 = Math.max(0, y - radius);
+      const y1 = Math.min(height, y + radius + 1);
+      const r0 = y0 * iw, r1 = y1 * iw;
+      for (let x = 0; x < width; x++) {
+        const idx = y * width + x;
+        if (alpha[idx] < 128) {
+          mask[idx] = 0;
+          continue;
+        }
+        const x0 = Math.max(0, x - radius);
+        const x1 = Math.min(width, x + radius + 1);
+        const s = integral[r1 + x1] - integral[r0 + x1] - integral[r1 + x0] + integral[r0 + x0];
+        const c = counts[r1 + x1] - counts[r0 + x1] - counts[r1 + x0] + counts[r0 + x0];
+        const localMean = c ? s / c : 128;
+        let on = gray[idx] < (localMean - bias) ? 1 : 0;
+        if (invert) on = on ? 0 : 1;
+        mask[idx] = on;
+      }
+    }
+    return mask;
+  }
+
+  function buildThresholdMask(gray, alpha, width, height, thresholdVal, invert, adaptive) {
+    if (adaptive) return buildAdaptiveMask(gray, alpha, width, height, thresholdVal, invert);
+    const mask = new Uint8Array(width * height);
+    for (let i = 0; i < mask.length; i++) {
+      if (alpha[i] < 128) {
+        mask[i] = 0;
+        continue;
+      }
+      let on = gray[i] <= thresholdVal ? 1 : 0;
+      if (invert) on = on ? 0 : 1;
+      mask[i] = on;
+    }
+    return mask;
+  }
+
+  // Iterative flood-fill despeckle: removes small isolated specks and fills tiny pinholes.
+  function despeckleMask(mask, width, height, minArea) {
+    if (minArea <= 1) return mask;
+    const total = width * height;
+    const visited = new Uint8Array(total);
+    const queue = new Int32Array(total);
+    const comp = new Int32Array(Math.min(total, minArea + 4));
+
+    for (let start = 0; start < total; start++) {
+      if (visited[start]) continue;
+      const val = mask[start];
+      let head = 0, tail = 0, touchesBorder = false, tooBig = false;
+      visited[start] = 1;
+      queue[tail++] = start;
+
+      while (head < tail) {
+        const cur = queue[head++];
+        if (!tooBig) {
+          if (head <= minArea) comp[head - 1] = cur;
+          else tooBig = true;
+        }
+        const x = cur % width;
+        const y = (cur - x) / width;
+        if (x === 0 || x === width - 1 || y === 0 || y === height - 1) touchesBorder = true;
+
+        if (x > 0) {
+          const n = cur - 1;
+          if (!visited[n] && mask[n] === val) { visited[n] = 1; queue[tail++] = n; }
+        }
+        if (x + 1 < width) {
+          const n = cur + 1;
+          if (!visited[n] && mask[n] === val) { visited[n] = 1; queue[tail++] = n; }
+        }
+        if (y > 0) {
+          const n = cur - width;
+          if (!visited[n] && mask[n] === val) { visited[n] = 1; queue[tail++] = n; }
+        }
+        if (y + 1 < height) {
+          const n = cur + width;
+          if (!visited[n] && mask[n] === val) { visited[n] = 1; queue[tail++] = n; }
+        }
+      }
+
+      if (!tooBig && tail < minArea && (val === 1 || !touchesBorder)) {
+        const flip = val === 1 ? 0 : 1;
+        for (let k = 0; k < tail; k++) mask[comp[k]] = flip;
+      }
+    }
+    return mask;
+  }
+
+  // Extract directed crack-contour loops keeping foreground (1) on the RIGHT side.
+  // Direction IDs: 0=RIGHT(+1,0), 1=DOWN(0,+1), 2=LEFT(-1,0), 3=UP(0,-1)
+  const DX = [1, 0, -1, 0];
+  const DY = [0, 1, 0, -1];
+
+  function extractContours(mask, width, height) {
+    const stride = width + 1;
+    // Map vertex index -> bitmask of outgoing directions (4 bits).
+    // Maximum vertices = (w+1)*(h+1); Uint8Array holds out-edge flags efficiently!
+    const outBits = new Uint8Array(stride * (height + 1));
+
+    for (let y = 0; y < height; y++) {
+      const row = y * width;
+      for (let x = 0; x < width; x++) {
+        if (!mask[row + x]) continue;
+        if (y === 0 || !mask[row - width + x]) outBits[y * stride + x] |= 1;             // RIGHT
+        if (x + 1 === width || !mask[row + x + 1]) outBits[y * stride + (x + 1)] |= 2;   // DOWN
+        if (y + 1 === height || !mask[row + width + x]) outBits[(y + 1) * stride + (x + 1)] |= 4; // LEFT
+        if (x === 0 || !mask[row + x - 1]) outBits[(y + 1) * stride + x] |= 8;           // UP
+      }
+    }
+
+    const loops = [];
+    const totalVerts = outBits.length;
+    for (let startV = 0; startV < totalVerts; startV++) {
+      while (outBits[startV]) {
+        // Pick first available outgoing direction.
+        let dir = 0;
+        if (outBits[startV] & 1) dir = 0;
+        else if (outBits[startV] & 2) dir = 1;
+        else if (outBits[startV] & 4) dir = 2;
+        else dir = 3;
+
+        const pts = [];
+        let v = startV;
+        let guard = totalVerts * 2 + 16;
+        while (guard-- > 0) {
+          outBits[v] &= ~(1 << dir);
+          const vx = v % stride;
+          const vy = (v - vx) / stride;
+          pts.push({ x: vx, y: vy });
+          const nx = vx + DX[dir];
+          const ny = vy + DY[dir];
+          v = ny * stride + nx;
+          if (v === startV && !(outBits[v] & (1 << ((dir + 1) & 3)))) {
+            // Only finish immediately if we don't have a saddle continuation keeping us going right.
+            break;
+          }
+          const bits = outBits[v];
+          if (!bits) break;
+          // Right turn first ((dir+1)&3) separates diagonal foreground pixels without self-intersections.
+          const right = (dir + 1) & 3;
+          const straight = dir;
+          const left = (dir + 3) & 3;
+          const back = (dir + 2) & 3;
+          if (bits & (1 << right)) dir = right;
+          else if (bits & (1 << straight)) dir = straight;
+          else if (bits & (1 << left)) dir = left;
+          else if (bits & (1 << back)) dir = back;
+          else break;
+        }
+        if (pts.length >= 4) loops.push(pts);
+      }
+    }
+    return loops;
+  }
+
+  function signedArea(pts) {
+    let a = 0;
+    const n = pts.length;
+    for (let i = 0; i < n; i++) {
+      const p = pts[i];
+      const q = pts[(i + 1) % n];
+      a += p.x * q.y - q.x * p.y;
+    }
+    return a * 0.5;
+  }
+
+  // Collapse exact collinear staircase runs & track pinned straight-edge corners.
+  function mergeCollinear(pts) {
+    const n = pts.length;
+    if (n < 4) return pts;
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      const prev = pts[(i - 1 + n) % n];
+      const cur = pts[i];
+      const next = pts[(i + 1) % n];
+      const dx1 = cur.x - prev.x, dy1 = cur.y - prev.y;
+      const dx2 = next.x - cur.x, dy2 = next.y - cur.y;
+      if (dx1 * dy2 - dy1 * dx2 === 0 && (dx1 * dx2 + dy1 * dy2) > 0) continue;
+      out.push({ x: cur.x, y: cur.y, pin: false });
+    }
+    // Pin rectilinear corners where two genuinely long straight segments meet.
+    const m = out.length;
+    for (let i = 0; i < m; i++) {
+      const prev = out[(i - 1 + m) % m];
+      const cur = out[i];
+      const next = out[(i + 1) % m];
+      const len1 = Math.abs(cur.x - prev.x) + Math.abs(cur.y - prev.y);
+      const len2 = Math.abs(next.x - cur.x) + Math.abs(next.y - cur.y);
+      if (len1 >= 5 && len2 >= 5) cur.pin = true;
+      else if (len1 >= 10 && len2 >= 2.5) cur.pin = true;
+      else if (len2 >= 10 && len1 >= 2.5) cur.pin = true;
+    }
+    return out;
+  }
+
+  // Re-subdivide very long straight spans only if we want no warping — actually
+  // pinned endpoints keep long straight runs exact without subdividing!
+  function smoothLoop(pts, iterations) {
+    const n = pts.length;
+    if (iterations <= 0 || n < 5) return pts;
+    // Check if loop is purely rectilinear pinned box/polygon.
+    let allPinned = true;
+    for (let i = 0; i < n; i++) if (!pts[i].pin) { allPinned = false; break; }
+    if (allPinned) return pts;
+
+    // Expand short runs? No — run Laplacian smoothing on unpinned points weighted
+    // by segment length clamping so adjacent staircase points melt smoothly.
+    let cur = pts.map(p => ({ x: p.x, y: p.y, pin: !!p.pin }));
+    let next = pts.map(p => ({ x: p.x, y: p.y, pin: !!p.pin }));
+    const factors = [0.5, -0.46]; // Taubin shrink-free smoothing
+
+    for (let iter = 0; iter < iterations; iter++) {
+      const w = factors[iter & 1];
+      for (let i = 0; i < n; i++) {
+        if (cur[i].pin) {
+          next[i].x = cur[i].x;
+          next[i].y = cur[i].y;
+          continue;
+        }
+        const a = cur[(i - 1 + n) % n];
+        const b = cur[(i + 1) % n];
+        // Blend slightly toward midpoint of neighbors while resisting long-edge pull.
+        const midX = (a.x + b.x) * 0.5;
+        const midY = (a.y + b.y) * 0.5;
+        const dx = midX - cur[i].x;
+        const dy = midY - cur[i].y;
+        // Clamp negative inflation step to keep loops well-behaved on dense staircases.
+        next[i].x = cur[i].x + dx * w;
+        next[i].y = cur[i].y + dy * w;
+      }
+      const tmp = cur; cur = next; next = tmp;
+    }
+    return cur;
+  }
+
+  // Detect sharp corners using distance-window chords so diagonal tips stay crisp.
+  function markSharpCorners(pts, cornerSharpness, smoothness) {
+    const n = pts.length;
+    if (n < 5) return pts.map(() => true);
+    const isCorner = new Uint8Array(n);
+    const windowDist = clamp(4 + (smoothness / 100) * 4, 4, 8);
+    // cornerSharpness 0 (soft/round) -> 100 (very sharp)
+    // Angle threshold in degrees: lower = more corners preserved.
+    const angleDeg = 92 - (cornerSharpness / 100) * 52; // 92° .. 40°
+    const cosThresh = Math.cos((angleDeg * Math.PI) / 180);
+
+    const scores = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      if (pts[i].pin) {
+        isCorner[i] = 1;
+        scores[i] = 2;
+        continue;
+      }
+      let bi = i, distB = 0;
+      for (let step = 0; step < Math.min(n - 1, 16) && distB < windowDist; step++) {
+        const prev = (bi - 1 + n) % n;
+        distB += Math.hypot(pts[bi].x - pts[prev].x, pts[bi].y - pts[prev].y);
+        bi = prev;
+      }
+      let fi = i, distF = 0;
+      for (let step = 0; step < Math.min(n - 1, 16) && distF < windowDist; step++) {
+        const nxt = (fi + 1) % n;
+        distF += Math.hypot(pts[nxt].x - pts[fi].x, pts[nxt].y - pts[fi].y);
+        fi = nxt;
+      }
+      const vx1 = pts[i].x - pts[bi].x;
+      const vy1 = pts[i].y - pts[bi].y;
+      const vx2 = pts[fi].x - pts[i].x;
+      const vy2 = pts[fi].y - pts[i].y;
+      const l1 = Math.hypot(vx1, vy1);
+      const l2 = Math.hypot(vx2, vy2);
+      if (l1 < 1e-4 || l2 < 1e-4) continue;
+      const cosA = (vx1 * vx2 + vy1 * vy2) / (l1 * l2);
+      if (cosA < cosThresh) {
+        // Higher score = sharper turn.
+        scores[i] = 1 - cosA;
+      }
+    }
+
+    // Non-maximum suppression along neighbors.
+    for (let i = 0; i < n; i++) {
+      if (isCorner[i] || scores[i] === 0) continue;
+      let peak = true;
+      for (let k = -3; k <= 3; k++) {
+        if (k === 0) continue;
+        const j = (i + k + n) % n;
+        if (isCorner[j] && pts[j].pin) { peak = false; break; }
+        if (scores[j] > scores[i] || (scores[j] === scores[i] && j < i)) {
+          peak = false;
+          break;
+        }
+      }
+      if (peak) isCorner[i] = 1;
+    }
+    return isCorner;
+  }
+
+  function pointToSegDistSq(p, a, b) {
+    const abx = b.x - a.x, aby = b.y - a.y;
+    const apx = p.x - a.x, apy = p.y - a.y;
+    const denom = abx * abx + aby * aby;
+    const t = denom ? clamp((apx * abx + apy * aby) / denom, 0, 1) : 0;
+    const dx = p.x - (a.x + t * abx);
+    const dy = p.y - (a.y + t * aby);
+    return dx * dx + dy * dy;
+  }
+
+  // Iterative Ramer-Douglas-Peucker simplification (zero recursion risk).
+  function simplifyOpen(pts, eps) {
+    const n = pts.length;
+    if (n <= 2 || eps <= 0) return pts;
+    const epsSq = eps * eps;
+    const keep = new Uint8Array(n);
+    keep[0] = 1;
+    keep[n - 1] = 1;
+    const stack = [[0, n - 1]];
+    while (stack.length) {
+      const [s, e] = stack.pop();
+      let maxD = -1, maxIdx = -1;
+      const a = pts[s], b = pts[e];
+      for (let i = s + 1; i < e; i++) {
+        const d = pointToSegDistSq(pts[i], a, b);
+        if (d > maxD) { maxD = d; maxIdx = i; }
+      }
+      if (maxD > epsSq && maxIdx !== -1) {
+        keep[maxIdx] = 1;
+        stack.push([s, maxIdx], [maxIdx, e]);
+      }
+    }
+    const out = [];
+    for (let i = 0; i < n; i++) if (keep[i]) out.push(pts[i]);
+    return out;
+  }
+
+  function fmt(num, precision) {
+    const factor = precision === 0 ? 1 : 10;
+    const r = Math.round(num * factor) / factor;
+    return Object.is(r, -0) ? '0' : String(r);
+  }
+
+  function isNearlyCollinear(p0, c1, c2, p3, tol) {
+    const d1 = Math.sqrt(pointToSegDistSq(c1, p0, p3));
+    const d2 = Math.sqrt(pointToSegDistSq(c2, p0, p3));
+    return d1 <= tol && d2 <= tol;
+  }
+
+  // Emit smooth cubic Bezier + straight L SVG commands for an open segment or closed loop.
+  function loopToPath(pts, isCorner, eps, smoothness, precision, collectNodes) {
+    const n = pts.length;
+    const cornerIndices = [];
+    for (let i = 0; i < n; i++) if (isCorner[i]) cornerIndices.push(i);
+
+    const tension = 0.16 + (smoothness / 100) * 0.12; // ~0.16..0.28 for graceful curves
+    const lineTol = 0.16;
+    const f = v => fmt(v, precision);
+
+    let d = '';
+    let nodeCount = 0;
+
+    if (cornerIndices.length >= 2) {
+      // Split cleanly at sharp corners; fit each open chain independently.
+      const startPt = pts[cornerIndices[0]];
+      d += `M${f(startPt.x)} ${f(startPt.y)}`;
+      if (collectNodes) collectNodes.push({ x: startPt.x, y: startPt.y, corner: true });
+      nodeCount++;
+
+      for (let c = 0; c < cornerIndices.length; c++) {
+        const i0 = cornerIndices[c];
+        const i1 = cornerIndices[(c + 1) % cornerIndices.length];
+        const chain = [];
+        let k = i0;
+        while (true) {
+          chain.push(pts[k]);
+          if (k === i1) break;
+          k = (k + 1) % n;
+          if (chain.length > n + 1) break;
+        }
+        const simp = simplifyOpen(chain, eps);
+        const m = simp.length;
+        if (m === 2) {
+          const p = simp[1];
+          d += `L${f(p.x)} ${f(p.y)}`;
+          if (c + 1 < cornerIndices.length) {
+            if (collectNodes) collectNodes.push({ x: p.x, y: p.y, corner: true });
+            nodeCount++;
+          }
+        } else {
+          for (let i = 0; i < m - 1; i++) {
+            const p0 = simp[i];
+            const p3 = simp[i + 1];
+            const pm1 = i > 0 ? simp[i - 1] : p0;
+            const p4 = i + 2 < m ? simp[i + 2] : p3;
+            const segLen = Math.hypot(p3.x - p0.x, p3.y - p0.y);
+            let t1x = (p3.x - pm1.x) * tension;
+            let t1y = (p3.y - pm1.y) * tension;
+            let t2x = (p4.x - p0.x) * tension;
+            let t2y = (p4.y - p0.y) * tension;
+            const maxH = segLen * 0.44;
+            const h1 = Math.hypot(t1x, t1y);
+            if (h1 > maxH && h1 > 0) { const s = maxH / h1; t1x *= s; t1y *= s; }
+            const h2 = Math.hypot(t2x, t2y);
+            if (h2 > maxH && h2 > 0) { const s = maxH / h2; t2x *= s; t2y *= s; }
+            const c1 = { x: p0.x + t1x, y: p0.y + t1y };
+            const c2 = { x: p3.x - t2x, y: p3.y - t2y };
+            if (isNearlyCollinear(p0, c1, c2, p3, lineTol)) {
+              d += `L${f(p3.x)} ${f(p3.y)}`;
+            } else {
+              d += `C${f(c1.x)} ${f(c1.y)} ${f(c2.x)} ${f(c2.y)} ${f(p3.x)} ${f(p3.y)}`;
+            }
+            if (!(c + 1 === cornerIndices.length && i + 1 === m - 1)) {
+              if (collectNodes) collectNodes.push({ x: p3.x, y: p3.y, corner: i + 1 === m - 1 });
+              nodeCount++;
+            }
+          }
+        }
+      }
+      d += 'Z';
+      return { d, nodeCount };
+    }
+
+    // Smooth closed loop (no sharp corners, or just 1 corner).
+    let farIdx = 0, farD = -1;
+    for (let i = 1; i < n; i++) {
+      const dd = (pts[i].x - pts[0].x) ** 2 + (pts[i].y - pts[0].y) ** 2;
+      if (dd > farD) { farD = dd; farIdx = i; }
+    }
+    const halfA = [];
+    for (let i = 0; i <= farIdx; i++) halfA.push(pts[i]);
+    const halfB = [];
+    for (let i = farIdx; i < n; i++) halfB.push(pts[i]);
+    halfB.push(pts[0]);
+
+    const sA = simplifyOpen(halfA, eps);
+    const sB = simplifyOpen(halfB, eps);
+    const closed = sA.slice(0, -1).concat(sB.slice(0, -1));
+    const m = closed.length;
+    if (m < 3) return { d: '', nodeCount: 0 };
+
+    d += `M${f(closed[0].x)} ${f(closed[0].y)}`;
+    for (let i = 0; i < m; i++) {
+      const pm1 = closed[(i - 1 + m) % m];
+      const p0 = closed[i];
+      const p3 = closed[(i + 1) % m];
+      const p4 = closed[(i + 2) % m];
+      const segLen = Math.hypot(p3.x - p0.x, p3.y - p0.y);
+      let t1x = (p3.x - pm1.x) * tension;
+      let t1y = (p3.y - pm1.y) * tension;
+      let t2x = (p4.x - p0.x) * tension;
+      let t2y = (p4.y - p0.y) * tension;
+      const maxH = segLen * 0.45;
+      const h1 = Math.hypot(t1x, t1y);
+      if (h1 > maxH && h1 > 0) { const s = maxH / h1; t1x *= s; t1y *= s; }
+      const h2 = Math.hypot(t2x, t2y);
+      if (h2 > maxH && h2 > 0) { const s = maxH / h2; t2x *= s; t2y *= s; }
+      const c1 = { x: p0.x + t1x, y: p0.y + t1y };
+      const c2 = { x: p3.x - t2x, y: p3.y - t2y };
+      if (smoothness === 0 || isNearlyCollinear(p0, c1, c2, p3, lineTol * 0.5)) {
+        d += `L${f(p3.x)} ${f(p3.y)}`;
+      } else {
+        d += `C${f(c1.x)} ${f(c1.y)} ${f(c2.x)} ${f(c2.y)} ${f(p3.x)} ${f(p3.y)}`;
+      }
+      if (collectNodes) collectNodes.push({ x: p0.x, y: p0.y, corner: false });
+      nodeCount++;
+    }
+    d += 'Z';
+    return { d, nodeCount };
+  }
+
+  // Trace one binary mask into SVG path string + stats.
+  function traceMask(mask, width, height, opts) {
+    const specklePx = opts.specklePx || 0;
+    const smoothness = clamp(opts.smoothness ?? 55, 0, 100);
+    const cornerSharpness = clamp(opts.cornerSharpness ?? 55, 0, 100);
+    const precision = opts.precision === 0 ? 0 : 1;
+    const collectNodes = opts.collectNodes ? [] : null;
+
+    if (specklePx > 1) despeckleMask(mask, width, height, specklePx);
+    const loops = extractContours(mask, width, height);
+
+    const smoothIters = smoothness === 0 ? 0 : Math.round(2 + (smoothness / 100) * 14);
+    const eps = smoothness === 0 ? 0.05 : 0.1 + (smoothness / 100) * 1.1;
+
+    const parts = [];
+    let pathCount = 0;
+    let nodeCount = 0;
+
+    for (const rawLoop of loops) {
+      const area = Math.abs(signedArea(rawLoop));
+      if (area < Math.max(4, specklePx)) continue;
+      const merged = mergeCollinear(rawLoop);
+      if (merged.length < 3) continue;
+      const smoothed = smoothLoop(merged, smoothIters);
+      const corners = markSharpCorners(smoothed, cornerSharpness, smoothness);
+      const res = loopToPath(smoothed, corners, eps, smoothness, precision, collectNodes);
+      if (res.d) {
+        parts.push(res.d);
+        pathCount++;
+        nodeCount += res.nodeCount;
+      }
+    }
+
+    return {
+      d: parts.join(' '),
+      pathCount,
+      nodeCount,
+      nodes: collectNodes || []
+    };
+  }
+
+  // Histogram-weighted farthest-point seeding + weighted k-means for crisp logo palettes.
+  function quantizeColors(rgba, width, height, k) {
+    const total = width * height;
+    const stride = Math.max(1, Math.floor(Math.sqrt(total / 24000)));
+    // Compress opaque pixels into 5-bit/channel bins (32x32x32) to suppress AA fringes & speed up k-means.
+    const bins = new Map();
+    for (let y = 0; y < height; y += stride) {
+      for (let x = 0; x < width; x += stride) {
+        const o = (y * width + x) * 4;
+        if (rgba[o + 3] < 128) continue;
+        const r = rgba[o], g = rgba[o + 1], b = rgba[o + 2];
+        const key = ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3);
+        let entry = bins.get(key);
+        if (!entry) {
+          entry = [r, g, b, 1];
+          bins.set(key, entry);
+        } else {
+          entry[0] += r;
+          entry[1] += g;
+          entry[2] += b;
+          entry[3] += 1;
+        }
+      }
+    }
+    if (!bins.size) return [[31, 36, 33]];
+
+    const allBins = [];
+    let maxWeight = 0;
+    for (const e of bins.values()) {
+      const w = e[3];
+      if (w > maxWeight) maxWeight = w;
+      allBins.push([e[0] / w, e[1] / w, e[2] / w, w]);
+    }
+    // Prefer bins with meaningful area during seeding so 1px anti-aliasing doesn't steal a palette slot.
+    const minSeedWeight = Math.max(2, Math.floor(maxWeight * 0.008));
+    const seedBins = allBins.filter(b => b[3] >= minSeedWeight);
+    const pool = seedBins.length >= k ? seedBins : allBins;
+
+    pool.sort((a, b) => b[3] - a[3]);
+    const targetK = clamp(Math.round(k), 2, Math.min(12, pool.length));
+    const colorDistSq = (a, b) => {
+      const dr = a[0] - b[0], dg = a[1] - b[1], db = a[2] - b[2];
+      return dr * dr * 0.9 + dg * dg * 1.2 + db * db * 0.7;
+    };
+
+    const centers = [[pool[0][0], pool[0][1], pool[0][2]]];
+    while (centers.length < targetK) {
+      let bestIdx = -1, bestScore = -1;
+      for (let i = 0; i < pool.length; i++) {
+        const p = pool[i];
+        let minD = Infinity;
+        for (let c = 0; c < centers.length; c++) {
+          const d = colorDistSq(p, centers[c]);
+          if (d < minD) minD = d;
+        }
+        // Mildly weight by log(area) so substantial flat colors beat rare fringes.
+        const score = minD * (1 + Math.log1p(p[3]) * 0.08);
+        if (score > bestScore && minD > 36) {
+          bestScore = score;
+          bestIdx = i;
+        }
+      }
+      if (bestIdx === -1) break;
+      centers.push([pool[bestIdx][0], pool[bestIdx][1], pool[bestIdx][2]]);
+    }
+
+    // Weighted k-means refinement over all bins (6 fast passes)
+    for (let pass = 0; pass < 6; pass++) {
+      const sums = centers.map(() => [0, 0, 0, 0]);
+      for (let i = 0; i < allBins.length; i++) {
+        const p = allBins[i];
+        const w = p[3];
+        let best = 0, bestD = Infinity;
+        for (let c = 0; c < centers.length; c++) {
+          const d = colorDistSq(p, centers[c]);
+          if (d < bestD) { bestD = d; best = c; }
+        }
+        sums[best][0] += p[0] * w;
+        sums[best][1] += p[1] * w;
+        sums[best][2] += p[2] * w;
+        sums[best][3] += w;
+      }
+      for (let c = 0; c < centers.length; c++) {
+        const tw = sums[c][3];
+        if (tw > 0) {
+          centers[c][0] = sums[c][0] / tw;
+          centers[c][1] = sums[c][1] / tw;
+          centers[c][2] = sums[c][2] / tw;
+        }
+      }
+    }
+
+    return centers.map(c => [Math.round(c[0]), Math.round(c[1]), Math.round(c[2])]);
+  }
+
+  function detectCornerBackgroundCluster(labels, alpha, width, height, numClusters) {
+    const counts = new Uint32Array(numClusters);
+    let total = 0;
+    const step = Math.max(1, Math.floor(Math.min(width, height) / 40));
+    const samplePx = (x, y) => {
+      const idx = y * width + x;
+      if (alpha[idx] < 128) return;
+      counts[labels[idx]]++;
+      total++;
+    };
+    for (let x = 0; x < width; x += step) {
+      samplePx(x, 0);
+      samplePx(x, height - 1);
+    }
+    for (let y = 0; y < height; y += step) {
+      samplePx(0, y);
+      samplePx(width - 1, y);
+    }
+    if (!total) return -1;
+    let best = 0;
+    for (let c = 1; c < numClusters; c++) if (counts[c] > counts[best]) best = c;
+    return counts[best] / total >= 0.45 ? best : -1;
+  }
+
+  // Main vectorization entry point.
+  function traceImage(imageData, options) {
+    const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const width = imageData.width;
+    const height = imageData.height;
+    const rgba = imageData.data;
+    const opts = options || {};
+    const mode = opts.mode === 'color' ? 'color' : 'mono';
+    const smoothness = clamp(opts.smoothness ?? 55, 0, 100);
+    const speckleSlider = clamp(opts.speckle ?? 20, 0, 100);
+    const cornerSharpness = clamp(opts.cornerSharpness ?? 55, 0, 100);
+    const precision = opts.precision === 0 ? 0 : 1;
+    const specklePx = speckleSlider === 0 ? 0 : Math.round((speckleSlider / 100) * (speckleSlider / 100) * 180 + (speckleSlider > 0 ? 3 : 0));
+    const { gray, alpha } = toGrayscale(rgba, width, height);
+    const cleanGray = opts.denoise === false ? gray : blurGray(gray, alpha, width, height);
+
+    const layers = [];
+    let totalPaths = 0;
+    let totalNodes = 0;
+    let allNodes = [];
+    let thresholdUsed = otsuThreshold(cleanGray, alpha);
+    let bgClusterRemoved = null;
+
+    if (mode === 'mono') {
+      const thresh = opts.autoThreshold ? thresholdUsed : clamp(opts.threshold ?? thresholdUsed, 0, 255);
+      thresholdUsed = thresh;
+      const mask = buildThresholdMask(cleanGray, alpha, width, height, thresh, !!opts.invert, !!opts.adaptive);
+      const fill = opts.fill || '#1f2421';
+      const traced = traceMask(mask, width, height, {
+        specklePx,
+        smoothness,
+        cornerSharpness,
+        precision,
+        collectNodes: !!opts.collectNodes
+      });
+      if (traced.d) {
+        layers.push({ color: fill, d: traced.d, pathCount: traced.pathCount, nodeCount: traced.nodeCount });
+        totalPaths += traced.pathCount;
+        totalNodes += traced.nodeCount;
+        if (opts.collectNodes) allNodes = traced.nodes;
+      }
+    } else {
+      const numColors = clamp(opts.colors ?? 4, 2, 12);
+      const palette = quantizeColors(rgba, width, height, numColors);
+      const count = width * height;
+      const labels = new Int16Array(count);
+      const areaCounts = new Uint32Array(palette.length);
+      for (let i = 0; i < count; i++) {
+        const o = i * 4;
+        if (rgba[o + 3] < 128) {
+          labels[i] = -1;
+          continue;
+        }
+        const r = rgba[o], g = rgba[o + 1], b = rgba[o + 2];
+        let best = 0, bestD = Infinity;
+        for (let c = 0; c < palette.length; c++) {
+          const ct = palette[c];
+          const dr = r - ct[0], dg = g - ct[1], db = b - ct[2];
+          const d = dr * dr * 0.9 + dg * dg * 1.2 + db * db * 0.7;
+          if (d < bestD) { bestD = d; best = c; }
+        }
+        labels[i] = best;
+        areaCounts[best]++;
+      }
+
+      const bgIdx = opts.removeBg ? detectCornerBackgroundCluster(labels, alpha, width, height, palette.length) : -1;
+      bgClusterRemoved = bgIdx >= 0 ? rgbToHex(palette[bgIdx][0], palette[bgIdx][1], palette[bgIdx][2]) : null;
+
+      // Sort clusters largest area first for crisp paint order.
+      const order = palette.map((rgb, i) => ({ i, hex: rgbToHex(rgb[0], rgb[1], rgb[2]), area: areaCounts[i] }))
+        .filter(item => item.area > 0 && item.i !== bgIdx)
+        .sort((a, b) => b.area - a.area);
+
+      for (const item of order) {
+        const mask = new Uint8Array(count);
+        for (let p = 0; p < count; p++) if (labels[p] === item.i) mask[p] = 1;
+        const traced = traceMask(mask, width, height, {
+          specklePx,
+          smoothness,
+          cornerSharpness,
+          precision,
+          collectNodes: !!opts.collectNodes
+        });
+        if (traced.d) {
+          layers.push({ color: item.hex, d: traced.d, pathCount: traced.pathCount, nodeCount: traced.nodeCount });
+          totalPaths += traced.pathCount;
+          totalNodes += traced.nodeCount;
+          if (opts.collectNodes && allNodes.length < 2500) {
+            allNodes.push(...traced.nodes.slice(0, 2500 - allNodes.length));
+          }
+        }
+      }
+    }
+
+    const svg = buildSvg(layers, width, height, mode);
+    const byteSize = typeof TextEncoder !== 'undefined'
+      ? new TextEncoder().encode(svg).length
+      : svg.length;
+    const elapsedMs = Math.max(0, Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0));
+
+    return {
+      svg,
+      width,
+      height,
+      mode,
+      layers,
+      pathCount: totalPaths,
+      nodeCount: totalNodes,
+      byteSize,
+      elapsedMs,
+      thresholdUsed,
+      bgClusterRemoved,
+      palette: layers.map(l => l.color),
+      nodes: allNodes
+    };
+  }
+
+  function buildSvg(layers, width, height, mode) {
+    const body = layers.map(l => {
+      const seam = mode === 'color'
+        ? ` stroke="${l.color}" stroke-width="0.65" stroke-linejoin="round" paint-order="stroke"`
+        : '';
+      return `  <path fill="${l.color}" fill-rule="evenodd"${seam} d="${l.d}"/>`;
+    }).join('\n');
+    return `<?xml version="1.0" encoding="UTF-8"?>\n` +
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}">\n` +
+      (body ? body + '\n' : '') +
+      `</svg>\n`;
+  }
+
+  const api = {
+    otsuThreshold,
+    traceImage,
+    traceMask,
+    extractContours,
+    buildSvg
+  };
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  if (root) root.VectorTracer = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
+<script>
+'use strict';
+
+// Built-in procedural studio samples rendered onto an offscreen canvas.
+// Zero external image files, zero license ambiguity, instant startup.
+(function (root) {
+  function drawBotanical(ctx, s) {
+    ctx.clearRect(0, 0, s, s);
+    ctx.fillStyle = '#fbfaf6';
+    ctx.fillRect(0, 0, s, s);
+
+    ctx.fillStyle = '#1f2421';
+    const cx = s * 0.5, cy = s * 0.5;
+
+    // Outer circular studio ring with gap
+    ctx.beginPath();
+    ctx.arc(cx, cy, s * 0.36, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#fbfaf6';
+    ctx.beginPath();
+    ctx.arc(cx, cy, s * 0.285, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Clean leaf silhouette overlapping center
+    ctx.fillStyle = '#1f2421';
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - s * 0.22);
+    ctx.bezierCurveTo(cx + s * 0.22, cy - s * 0.08, cx + s * 0.2, cy + s * 0.14, cx, cy + s * 0.22);
+    ctx.bezierCurveTo(cx - s * 0.2, cy + s * 0.14, cx - s * 0.22, cy - s * 0.08, cx, cy - s * 0.22);
+    ctx.closePath();
+    ctx.fill();
+
+    // Central crisp vein cutout
+    ctx.strokeStyle = '#fbfaf6';
+    ctx.lineWidth = s * 0.032;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - s * 0.14);
+    ctx.lineTo(cx, cy + s * 0.19);
+    ctx.stroke();
+
+    ctx.lineWidth = s * 0.022;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - s * 0.03);
+    ctx.lineTo(cx + s * 0.08, cy - s * 0.09);
+    ctx.moveTo(cx, cy + s * 0.06);
+    ctx.lineTo(cx - s * 0.085, cy - s * 0.01);
+    ctx.stroke();
+
+    // Accent satellite dot
+    ctx.fillStyle = '#1f2421';
+    ctx.beginPath();
+    ctx.arc(cx + s * 0.265, cy - s * 0.265, s * 0.045, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function drawSketch(ctx, s) {
+    // Warm paper with subtle uneven shadow vignette (showcases Adaptive mode + speckle filter!)
+    const grad = ctx.createLinearGradient(0, 0, s, s);
+    grad.addColorStop(0, '#f3efe5');
+    grad.addColorStop(0.55, '#e2dac8');
+    grad.addColorStop(1, '#bdb39e');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, s, s);
+
+    // Subtle paper grain / dust specks (deterministic pseudo-random)
+    let seed = 4219;
+    const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+    for (let i = 0; i < 65; i++) {
+      ctx.fillStyle = 'rgba(40,36,30,0.65)';
+      const r = 1 + rand() * 2.1;
+      ctx.beginPath();
+      ctx.arc(rand() * s, rand() * s, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Minimalist hand-inked coffee cup & steam
+    ctx.strokeStyle = '#211f1b';
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = s * 0.024;
+
+    // Saucer
+    ctx.beginPath();
+    ctx.moveTo(s * 0.2, s * 0.76);
+    ctx.quadraticCurveTo(s * 0.48, s * 0.84, s * 0.76, s * 0.76);
+    ctx.stroke();
+
+    // Cup body
+    ctx.beginPath();
+    ctx.moveTo(s * 0.25, s * 0.42);
+    ctx.lineTo(s * 0.29, s * 0.66);
+    ctx.quadraticCurveTo(s * 0.31, s * 0.73, s * 0.48, s * 0.73);
+    ctx.quadraticCurveTo(s * 0.65, s * 0.73, s * 0.67, s * 0.66);
+    ctx.lineTo(s * 0.71, s * 0.42);
+    ctx.closePath();
+    ctx.stroke();
+
+    // Cup handle
+    ctx.beginPath();
+    ctx.moveTo(s * 0.70, s * 0.47);
+    ctx.bezierCurveTo(s * 0.84, s * 0.45, s * 0.84, s * 0.65, s * 0.68, s * 0.63);
+    ctx.stroke();
+
+    // Steam curves
+    ctx.lineWidth = s * 0.018;
+    for (const ox of [-0.11, 0, 0.11]) {
+      const bx = s * (0.48 + ox);
+      ctx.beginPath();
+      ctx.moveTo(bx, s * 0.34);
+      ctx.bezierCurveTo(bx - s * 0.04, s * 0.26, bx + s * 0.045, s * 0.22, bx, s * 0.14);
+      ctx.stroke();
+    }
+  }
+
+  function drawBadge(ctx, s) {
+    ctx.clearRect(0, 0, s, s);
+    ctx.fillStyle = '#fbfaf6';
+    ctx.fillRect(0, 0, s, s);
+
+    // Outer sharp geometric octagon frame
+    ctx.fillStyle = '#1f2421';
+    const pad = s * 0.12;
+    const cut = s * 0.14;
+    ctx.beginPath();
+    ctx.moveTo(pad + cut, pad);
+    ctx.lineTo(s - pad - cut, pad);
+    ctx.lineTo(s - pad, pad + cut);
+    ctx.lineTo(s - pad, s - pad - cut);
+    ctx.lineTo(s - pad - cut, s - pad);
+    ctx.lineTo(pad + cut, s - pad);
+    ctx.lineTo(pad, s - pad - cut);
+    ctx.lineTo(pad, pad + cut);
+    ctx.closePath();
+    ctx.fill();
+
+    // Inner white cutout frame
+    ctx.fillStyle = '#fbfaf6';
+    const ip = s * 0.185;
+    const ic = s * 0.115;
+    ctx.beginPath();
+    ctx.moveTo(ip + ic, ip);
+    ctx.lineTo(s - ip - ic, ip);
+    ctx.lineTo(s - ip, ip + ic);
+    ctx.lineTo(s - ip, s - ip - ic);
+    ctx.lineTo(s - ip - ic, s - ip);
+    ctx.lineTo(ip + ic, s - ip);
+    ctx.lineTo(ip, s - ip - ic);
+    ctx.lineTo(ip, ip + ic);
+    ctx.closePath();
+    ctx.fill();
+
+    // Crisp geometric "V" monogram
+    ctx.fillStyle = '#1f2421';
+    ctx.beginPath();
+    ctx.moveTo(s * 0.29, s * 0.31);
+    ctx.lineTo(s * 0.40, s * 0.31);
+    ctx.lineTo(s * 0.50, s * 0.585);
+    ctx.lineTo(s * 0.60, s * 0.31);
+    ctx.lineTo(s * 0.71, s * 0.31);
+    ctx.lineTo(s * 0.555, s * 0.70);
+    ctx.lineTo(s * 0.445, s * 0.70);
+    ctx.closePath();
+    ctx.fill();
+
+    // Small sharp square bar above V
+    ctx.fillRect(s * 0.445, s * 0.30, s * 0.11, s * 0.055);
+  }
+
+  function drawMountain(ctx, s) {
+    ctx.clearRect(0, 0, s, s);
+    ctx.fillStyle = '#fbfaf6';
+    ctx.fillRect(0, 0, s, s);
+
+    const cx = s * 0.5, cy = s * 0.5, r = s * 0.39;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.clip();
+
+    // Soft cream sky
+    ctx.fillStyle = '#ebe4d2';
+    ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+
+    // Warm terracotta sun
+    ctx.fillStyle = '#c86246';
+    ctx.beginPath();
+    ctx.arc(s * 0.63, s * 0.35, s * 0.125, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Far sage mountain
+    ctx.fillStyle = '#5f8070';
+    ctx.beginPath();
+    ctx.moveTo(s * 0.06, s * 0.85);
+    ctx.lineTo(s * 0.38, s * 0.44);
+    ctx.lineTo(s * 0.68, s * 0.72);
+    ctx.lineTo(s * 0.94, s * 0.48);
+    ctx.lineTo(s * 0.96, s * 0.92);
+    ctx.closePath();
+    ctx.fill();
+
+    // Near pine mountain
+    ctx.fillStyle = '#29493b';
+    ctx.beginPath();
+    ctx.moveTo(s * 0.05, s * 0.94);
+    ctx.lineTo(s * 0.31, s * 0.58);
+    ctx.lineTo(s * 0.56, s * 0.76);
+    ctx.lineTo(s * 0.75, s * 0.56);
+    ctx.lineTo(s * 0.96, s * 0.94);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.restore();
+
+    // Outer deep ink ring
+    ctx.strokeStyle = '#29493b';
+    ctx.lineWidth = s * 0.028;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  const SAMPLES = [
+    { id: 'botanical', draw: drawBotanical, defaultMode: 'mono', adaptive: false, colors: 2, removeBg: true, smooth: 60, speckle: 20 },
+    { id: 'sketch', draw: drawSketch, defaultMode: 'mono', adaptive: true, colors: 2, removeBg: true, smooth: 55, speckle: 32 },
+    { id: 'badge', draw: drawBadge, defaultMode: 'mono', adaptive: false, colors: 2, removeBg: true, smooth: 45, speckle: 15 },
+    { id: 'mountain', draw: drawMountain, defaultMode: 'color', adaptive: false, colors: 5, removeBg: true, smooth: 60, speckle: 26 }
+  ];
+
+  function renderSample(id, size) {
+    const def = SAMPLES.find(item => item.id === id) || SAMPLES[0];
+    const s = size || 512;
+    const canvas = document.createElement('canvas');
+    canvas.width = s;
+    canvas.height = s;
+    const ctx = canvas.getContext('2d');
+    def.draw(ctx, s);
+    return { canvas, def };
+  }
+
+  const api = { SAMPLES, renderSample };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  if (root) root.VectorSamples = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
+<script>
+'use strict';
+
+(() => {
+  const STORAGE_KEY = 'svg-trace-vector:prefs';
+  const LANGUAGE_KEY = 'svg-trace-vector:lang';
+  const SCHEMA_VERSION = 1;
+  const DEFAULT_PREFS = {
+    schemaVersion: SCHEMA_VERSION,
+    mode: 'mono',
+    autoThreshold: true,
+    threshold: 128,
+    adaptive: false,
+    invert: false,
+    fill: '#1f2421',
+    colors: 4,
+    removeBg: true,
+    smoothness: 60,
+    speckle: 20,
+    cornerSharpness: 55,
+    maxRes: 800,
+    showNodes: false,
+    precision: 1,
+    view: 'split',
+    backdrop: 'checker'
+  };
+
+  const ZOOM_STEPS = [0.5, 0.75, 1, 1.5, 2, 3, 4];
+
+  // Safe persistence helpers (prevent Safari private mode / quota / corrupt JSON crashes).
+  function readStorage(key) {
+    try { return localStorage.getItem(key); } catch { return null; }
+  }
+  function writeStorage(key, value) {
+    try { localStorage.setItem(key, value); } catch {}
+  }
+  function removeStorage(key) {
+    try { localStorage.removeItem(key); } catch {}
+  }
+
+  function loadPrefs() {
+    try {
+      const raw = readStorage(STORAGE_KEY);
+      if (!raw) return { ...DEFAULT_PREFS };
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object') return { ...DEFAULT_PREFS };
+      return sanitizePrefs({ ...DEFAULT_PREFS, ...parsed });
+    } catch {
+      return { ...DEFAULT_PREFS };
+    }
+  }
+
+  function sanitizePrefs(p) {
+    const clampNum = (v, min, max, fallback) => {
+      const n = Number(v);
+      return Number.isFinite(n) ? Math.min(max, Math.max(min, Math.round(n))) : fallback;
+    };
+    return {
+      schemaVersion: SCHEMA_VERSION,
+      mode: p.mode === 'color' ? 'color' : 'mono',
+      autoThreshold: Boolean(p.autoThreshold),
+      threshold: clampNum(p.threshold, 1, 254, 128),
+      adaptive: Boolean(p.adaptive),
+      invert: Boolean(p.invert),
+      fill: /^#[0-9a-fA-F]{6}$/.test(String(p.fill || '')) ? String(p.fill).toLowerCase() : '#1f2421',
+      colors: clampNum(p.colors, 2, 12, 4),
+      removeBg: Boolean(p.removeBg),
+      smoothness: clampNum(p.smoothness, 0, 100, 60),
+      speckle: clampNum(p.speckle, 0, 100, 20),
+      cornerSharpness: clampNum(p.cornerSharpness, 0, 100, 55),
+      maxRes: [512, 800, 1200].includes(Number(p.maxRes)) ? Number(p.maxRes) : 800,
+      showNodes: Boolean(p.showNodes),
+      precision: Number(p.precision) === 0 ? 0 : 1,
+      view: ['split', 'vector', 'original', 'outline'].includes(p.view) ? p.view : 'split',
+      backdrop: ['checker', 'light', 'dark'].includes(p.backdrop) ? p.backdrop : 'checker'
+    };
+  }
+
+  function savePrefs() {
+    try {
+      writeStorage(STORAGE_KEY, JSON.stringify({ ...state, schemaVersion: SCHEMA_VERSION }));
+    } catch {}
+  }
+
+  // DOM refs
+  const $ = id => document.getElementById(id);
+  const dom = {
+    versionCode: $('versionCode'),
+    help: $('help'),
+    dialog: document.querySelector('dialog'),
+    language: $('language'),
+    feedback: $('feedback'),
+    exploreMore: $('exploreMore'),
+    dropZone: $('dropZone'),
+    stageInner: $('stageInner'),
+    origCanvas: $('origCanvas'),
+    vecLayer: $('vecLayer'),
+    nodeLayer: $('nodeLayer'),
+    splitDivider: $('splitDivider'),
+    splitRange: $('splitRange'),
+    emptyNotice: $('emptyNotice'),
+    dropOverlay: $('dropOverlay'),
+    statPaths: $('statPaths'),
+    statNodes: $('statNodes'),
+    statSize: $('statSize'),
+    statTime: $('statTime'),
+    fileInput: $('fileInput'),
+    uploadBtn: $('uploadBtn'),
+    viewSplit: $('viewSplit'),
+    viewVector: $('viewVector'),
+    viewOriginal: $('viewOriginal'),
+    viewOutline: $('viewOutline'),
+    bgChecker: $('bgChecker'),
+    bgLight: $('bgLight'),
+    bgDark: $('bgDark'),
+    zoomOut: $('zoomOut'),
+    zoomFit: $('zoomFit'),
+    zoomIn: $('zoomIn'),
+    sampleBotanical: $('sampleBotanical'),
+    sampleSketch: $('sampleSketch'),
+    sampleBadge: $('sampleBadge'),
+    sampleMountain: $('sampleMountain'),
+    downloadSvg: $('downloadSvg'),
+    copySvg: $('copySvg'),
+    shareBtn: $('shareBtn'),
+    modeMono: $('modeMono'),
+    modeColor: $('modeColor'),
+    monoControls: $('monoControls'),
+    colorControls: $('colorControls'),
+    thresholdSlider: $('thresholdSlider'),
+    thresholdVal: $('thresholdVal'),
+    autoThresholdBtn: $('autoThresholdBtn'),
+    adaptiveBtn: $('adaptiveBtn'),
+    invertBtn: $('invertBtn'),
+    fillColor: $('fillColor'),
+    colorsSlider: $('colorsSlider'),
+    colorsVal: $('colorsVal'),
+    removeBgBtn: $('removeBgBtn'),
+    palettePreview: $('palettePreview'),
+    smoothSlider: $('smoothSlider'),
+    smoothVal: $('smoothVal'),
+    speckleSlider: $('speckleSlider'),
+    speckleVal: $('speckleVal'),
+    cornerSlider: $('cornerSlider'),
+    cornerVal: $('cornerVal'),
+    resolutionSelect: $('resolutionSelect'),
+    showNodesBtn: $('showNodesBtn'),
+    precisionBtn: $('precisionBtn'),
+    resetBtn: $('resetBtn'),
+    toast: $('toast'),
+    toastMsg: $('toastMsg'),
+    toastUndo: $('toastUndo')
+  };
+
+  let state = loadPrefs();
+  let currentSampleId = 'botanical';
+  let customImageBitmap = null; // HTMLImageElement or Canvas
+  let customFileName = '';
+  let sourceImageData = null;
+  let lastResult = null;
+  let zoomIndex = 2; // 100%
+  let traceTimer = null;
+  let toastTimer = null;
+  let undoCallback = null;
+  let activeLang = 'en';
+
+  // Ensure site.js can check busy/unsaved work safely.
+  window.__vectorBusy = false;
+  window.__vectorHasCustomImage = false;
+
+  // Populate language dropdown.
+  function populateLanguages() {
+    dom.language.replaceChildren();
+    const autoOpt = document.createElement('option');
+    autoOpt.value = '';
+    autoOpt.dataset.text = 'auto';
+    dom.language.append(autoOpt);
+    for (const [code, dict] of Object.entries(messages)) {
+      const opt = document.createElement('option');
+      opt.value = code;
+      opt.textContent = dict.name;
+      dom.language.append(opt);
+    }
+    const saved = readStorage(LANGUAGE_KEY);
+    dom.language.value = saved && Object.hasOwn(messages, saved) ? saved : '';
+  }
+
+  function resolveLanguage() {
+    try {
+      const q = new URLSearchParams(location.search).get('lang');
+      const fromUrl = matchLanguage(q);
+      if (fromUrl) return fromUrl;
+    } catch {}
+    const saved = readStorage(LANGUAGE_KEY);
+    if (saved && Object.hasOwn(messages, saved)) return saved;
+    return detectLanguage(navigator.languages, navigator.language);
+  }
+
+  function renderRichText(el, text) {
+    el.replaceChildren();
+    const parts = String(text || '').split(/(\*\*[^*]+\*\*)/g);
+    for (const part of parts) {
+      if (part.startsWith('**') && part.endsWith('**')) {
+        const strong = document.createElement('strong');
+        strong.textContent = part.slice(2, -2);
+        el.append(strong);
+      } else if (part) {
+        el.append(document.createTextNode(part));
+      }
+    }
+  }
+
+  function applyLanguage(lang) {
+    activeLang = Object.hasOwn(messages, lang) ? lang : 'en';
+    const t = messages[activeLang];
+    document.documentElement.lang = activeLang;
+    document.documentElement.dir = activeLang === 'ar' ? 'rtl' : 'ltr';
+    document.title = t.appName;
+    const desc = document.querySelector('meta[name="description"]');
+    if (desc) desc.content = t.appDesc;
+
+    for (const el of document.querySelectorAll('[data-text]')) {
+      const key = el.dataset.text;
+      if (t[key] !== undefined) el.textContent = t[key];
+    }
+    for (const el of document.querySelectorAll('[data-rich]')) {
+      const key = el.dataset.rich;
+      if (t[key] !== undefined) renderRichText(el, t[key]);
+    }
+    // Keep update button hint synchronized in installed mode.
+    for (const el of document.querySelectorAll('[data-text]')) {
+      if (el.dataset.text === 'upd' + 'ates' && t[el.dataset.text]) {
+        el.textContent = t[el.dataset.text];
+      }
+    }
+
+    dom.help.setAttribute('aria-label', t.help);
+    $('close').setAttribute('aria-label', t.close);
+    dom.language.setAttribute('aria-label', t.language);
+    dom.splitRange.setAttribute('aria-label', t.compareSlider);
+    dom.zoomIn.setAttribute('aria-label', t.zoomIn);
+    dom.zoomOut.setAttribute('aria-label', t.zoomOut);
+    dom.zoomFit.setAttribute('aria-label', t.zoomFit);
+    dom.bgChecker.setAttribute('aria-label', t.bgChecker);
+    dom.bgLight.setAttribute('aria-label', t.bgLight);
+    dom.bgDark.setAttribute('aria-label', t.bgDark);
+    dom.fillColor.setAttribute('aria-label', t.inkColor);
+    if (dom.exploreMore) dom.exploreMore.setAttribute('aria-label', t.exploreMoreLabel);
+    if (dom.feedback) {
+      dom.feedback.setAttribute('href', `https://peterkuo.github.io/webApps/feedback/?app=svg-trace-vector&v=${encodeURIComponent(RELEASE)}&lang=${encodeURIComponent(activeLang)}`);
+    }
+    const autoOpt = dom.language.querySelector('option[value=""]');
+    if (autoOpt) autoOpt.textContent = t.auto;
+    // Update stats in active language
+    if (lastResult) updateStats(lastResult);
+  }
+
+  // Toast (Top Layer popover with safe fallback)
+  function showToast(msg, options = {}) {
+    clearTimeout(toastTimer);
+    undoCallback = typeof options.onUndo === 'function' ? options.onUndo : null;
+    dom.toastMsg.textContent = msg;
+    dom.toastUndo.hidden = !undoCallback;
+    const duration = options.duration || (undoCallback ? 4500 : 1900);
+    if (typeof dom.toast.showPopover === 'function') {
+      try {
+        if (dom.toast.matches(':popover-open')) dom.toast.hidePopover();
+        dom.toast.showPopover();
+      } catch {
+        dom.toast.classList.add('show');
+      }
+    } else {
+      dom.toast.classList.add('show');
+    }
+    toastTimer = setTimeout(hideToast, duration);
+  }
+
+  function hideToast() {
+    clearTimeout(toastTimer);
+    undoCallback = null;
+    dom.toastUndo.hidden = true;
+    if (typeof dom.toast.hidePopover === 'function') {
+      try { if (dom.toast.matches(':popover-open')) dom.toast.hidePopover(); } catch {}
+    }
+    dom.toast.classList.remove('show');
+  }
+
+  // Apply URL hash recipe safely (never executes arbitrary input).
+  function applyHashRecipe() {
+    const hash = location.hash.replace(/^#/, '');
+    if (!hash) return;
+    const params = new URLSearchParams(hash);
+    if (params.has('sample')) {
+      const s = params.get('sample');
+      if (VectorSamples.SAMPLES.some(item => item.id === s)) currentSampleId = s;
+    }
+    const patch = {};
+    if (params.has('mode')) patch.mode = params.get('mode') === 'color' ? 'color' : 'mono';
+    if (params.has('colors')) patch.colors = Number(params.get('colors'));
+    if (params.has('smooth')) patch.smoothness = Number(params.get('smooth'));
+    if (params.has('speckle')) patch.speckle = Number(params.get('speckle'));
+    if (params.has('corner')) patch.cornerSharpness = Number(params.get('corner'));
+    if (params.has('adaptive')) patch.adaptive = params.get('adaptive') === '1';
+    if (params.has('invert')) patch.invert = params.get('invert') === '1';
+    if (params.has('removeBg')) patch.removeBg = params.get('removeBg') === '1';
+    if (params.has('thresh')) {
+      patch.autoThreshold = false;
+      patch.threshold = Number(params.get('thresh'));
+    }
+    if (Object.keys(patch).length) state = sanitizePrefs({ ...state, ...patch });
+  }
+
+  function syncControlsUI() {
+    // View mode
+    const viewButtons = [dom.viewSplit, dom.viewVector, dom.viewOriginal, dom.viewOutline];
+    for (const btn of viewButtons) {
+      const active = btn.dataset.view === state.view;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-selected', String(active));
+    }
+    dom.dropZone.dataset.view = state.view;
+    applyClipView();
+
+    // Backdrop
+    dom.dropZone.classList.remove('bg-checker', 'bg-light', 'bg-dark');
+    dom.dropZone.classList.add('bg-' + state.backdrop);
+    for (const btn of [dom.bgChecker, dom.bgLight, dom.bgDark]) {
+      btn.classList.toggle('active', btn.dataset.bg === state.backdrop);
+    }
+
+    // Samples
+    for (const btn of [dom.sampleBotanical, dom.sampleSketch, dom.sampleBadge, dom.sampleMountain]) {
+      btn.classList.toggle('active', !customImageBitmap && btn.dataset.sample === currentSampleId);
+    }
+
+    // Tracing mode
+    const isColor = state.mode === 'color';
+    dom.modeMono.classList.toggle('active', !isColor);
+    dom.modeMono.setAttribute('aria-selected', String(!isColor));
+    dom.modeColor.classList.toggle('active', isColor);
+    dom.modeColor.setAttribute('aria-selected', String(isColor));
+    dom.monoControls.hidden = isColor;
+    dom.colorControls.hidden = !isColor;
+
+    // Sliders & toggles
+    dom.thresholdSlider.value = String(state.threshold);
+    dom.thresholdVal.textContent = String(state.threshold);
+    dom.thresholdSlider.disabled = !isColor && state.autoThreshold && !state.adaptive;
+    dom.autoThresholdBtn.classList.toggle('active', state.autoThreshold);
+    dom.autoThresholdBtn.setAttribute('aria-pressed', String(state.autoThreshold));
+    dom.adaptiveBtn.classList.toggle('active', state.adaptive);
+    dom.adaptiveBtn.setAttribute('aria-pressed', String(state.adaptive));
+    dom.invertBtn.classList.toggle('active', state.invert);
+    dom.invertBtn.setAttribute('aria-pressed', String(state.invert));
+    dom.fillColor.value = state.fill;
+
+    dom.colorsSlider.value = String(state.colors);
+    dom.colorsVal.textContent = String(state.colors);
+    dom.removeBgBtn.classList.toggle('active', state.removeBg);
+    dom.removeBgBtn.setAttribute('aria-pressed', String(state.removeBg));
+
+    dom.smoothSlider.value = String(state.smoothness);
+    dom.smoothVal.textContent = String(state.smoothness);
+    dom.speckleSlider.value = String(state.speckle);
+    dom.speckleVal.textContent = String(state.speckle);
+    dom.cornerSlider.value = String(state.cornerSharpness);
+    dom.cornerVal.textContent = String(state.cornerSharpness);
+    dom.resolutionSelect.value = String(state.maxRes);
+    dom.showNodesBtn.classList.toggle('active', state.showNodes);
+    dom.showNodesBtn.setAttribute('aria-pressed', String(state.showNodes));
+    dom.precisionBtn.classList.toggle('active', state.precision === 0);
+    dom.precisionBtn.setAttribute('aria-pressed', String(state.precision === 0));
+
+    // Zoom
+    const z = ZOOM_STEPS[zoomIndex];
+    dom.zoomFit.textContent = Math.round(z * 100) + '%';
+    dom.zoomOut.disabled = zoomIndex === 0;
+    dom.zoomIn.disabled = zoomIndex === ZOOM_STEPS.length - 1;
+    layoutStage();
+  }
+
+  function applyClipView() {
+    const pct = Number(dom.splitRange.value);
+    if (state.view === 'split') {
+      dom.origCanvas.style.clipPath = `inset(0 ${100 - pct}% 0 0)`;
+      dom.vecLayer.style.clipPath = `inset(0 0 0 ${pct}%)`;
+      dom.nodeLayer.style.clipPath = `inset(0 0 0 ${pct}%)`;
+      dom.origCanvas.style.visibility = 'visible';
+      dom.vecLayer.style.visibility = 'visible';
+      dom.splitDivider.style.left = pct + '%';
+    } else if (state.view === 'original') {
+      dom.origCanvas.style.clipPath = 'none';
+      dom.origCanvas.style.visibility = 'visible';
+      dom.vecLayer.style.visibility = 'hidden';
+      dom.nodeLayer.style.visibility = 'hidden';
+    } else {
+      dom.origCanvas.style.visibility = 'hidden';
+      dom.vecLayer.style.clipPath = 'none';
+      dom.vecLayer.style.visibility = 'visible';
+      dom.nodeLayer.style.clipPath = 'none';
+      dom.nodeLayer.style.visibility = 'visible';
+    }
+    dom.nodeLayer.toggleAttribute('hidden', !state.showNodes || state.view === 'original');
+  }
+
+  function layoutStage() {
+    if (!sourceImageData) return;
+    const w = sourceImageData.width;
+    const h = sourceImageData.height;
+    const zoneW = Math.max(180, dom.dropZone.clientWidth - 28);
+    const zoneH = Math.max(180, dom.dropZone.clientHeight - 28);
+    const baseScale = Math.min(zoneW / w, zoneH / h);
+    const zoom = ZOOM_STEPS[zoomIndex];
+    const dispW = Math.max(1, Math.round(w * baseScale * zoom));
+    const dispH = Math.max(1, Math.round(h * baseScale * zoom));
+    dom.stageInner.style.width = dispW + 'px';
+    dom.stageInner.style.height = dispH + 'px';
+  }
+
+  // Safely draw source onto working canvas capped at maxRes (iOS Safari memory safe).
+  function drawSourceToCanvas(drawable, srcW, srcH) {
+    const cap = state.maxRes;
+    const scale = Math.min(1, cap / Math.max(srcW, srcH));
+    const w = Math.max(16, Math.round(srcW * scale));
+    const h = Math.max(16, Math.round(srcH * scale));
+    dom.origCanvas.width = w;
+    dom.origCanvas.height = h;
+    const ctx = dom.origCanvas.getContext('2d', { willReadFrequently: true });
+    ctx.clearRect(0, 0, w, h);
+    ctx.drawImage(drawable, 0, 0, w, h);
+    sourceImageData = ctx.getImageData(0, 0, w, h);
+    layoutStage();
+  }
+
+  function loadSample(id, applyDefaults) {
+    customImageBitmap = null;
+    customFileName = '';
+    window.__vectorHasCustomImage = false;
+    currentSampleId = id;
+    const { canvas, def } = VectorSamples.renderSample(id, Math.min(state.maxRes, 512));
+    if (applyDefaults) {
+      state.mode = def.defaultMode;
+      state.adaptive = def.adaptive;
+      state.autoThreshold = !def.adaptive;
+      if (def.adaptive) state.threshold = 128;
+      state.invert = false;
+      state.colors = def.colors;
+      state.removeBg = def.removeBg;
+      state.smoothness = def.smooth;
+      state.speckle = def.speckle;
+    }
+    drawSourceToCanvas(canvas, canvas.width, canvas.height);
+    syncControlsUI();
+    runTrace();
+  }
+
+  function rebuildSourceFromActive() {
+    if (customImageBitmap) {
+      const iw = customImageBitmap.naturalWidth || customImageBitmap.width;
+      const ih = customImageBitmap.naturalHeight || customImageBitmap.height;
+      drawSourceToCanvas(customImageBitmap, iw, ih);
+    } else {
+      const { canvas } = VectorSamples.renderSample(currentSampleId, Math.min(state.maxRes, 512));
+      drawSourceToCanvas(canvas, canvas.width, canvas.height);
+    }
+    runTrace();
+  }
+
+  function scheduleTrace() {
+    clearTimeout(traceTimer);
+    traceTimer = setTimeout(runTrace, 35);
+  }
+
+  function runTrace() {
+    if (!sourceImageData) return;
+    window.__vectorBusy = true;
+    const result = VectorTracer.traceImage(sourceImageData, {
+      mode: state.mode,
+      autoThreshold: state.autoThreshold && !state.adaptive,
+      threshold: state.threshold,
+      adaptive: state.adaptive,
+      invert: state.invert,
+      fill: state.fill,
+      colors: state.colors,
+      removeBg: state.removeBg,
+      smoothness: state.smoothness,
+      speckle: state.speckle,
+      cornerSharpness: state.cornerSharpness,
+      precision: state.precision,
+      collectNodes: state.showNodes
+    });
+    window.__vectorBusy = false;
+    lastResult = result;
+
+    if (state.mode === 'mono' && state.autoThreshold && !state.adaptive) {
+      state.threshold = result.thresholdUsed;
+      dom.thresholdSlider.value = String(result.thresholdUsed);
+      dom.thresholdVal.textContent = String(result.thresholdUsed);
+    }
+
+    renderSvgResult(result);
+    updateStats(result);
+    dom.emptyNotice.hidden = result.pathCount > 0;
+    dom.downloadSvg.disabled = result.pathCount === 0;
+    dom.copySvg.disabled = result.pathCount === 0;
+    savePrefs();
+  }
+
+  // Render SVG using strict SVG DOM creation (no raw HTML injection).
+  function renderSvgResult(res) {
+    const svgNS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(svgNS, 'svg');
+    svg.setAttribute('viewBox', `0 0 ${res.width} ${res.height}`);
+    svg.setAttribute('width', String(res.width));
+    svg.setAttribute('height', String(res.height));
+    svg.setAttribute('role', 'img');
+    svg.setAttribute('aria-label', messages[activeLang].appName);
+
+    for (const layer of res.layers) {
+      const path = document.createElementNS(svgNS, 'path');
+      path.setAttribute('fill', layer.color);
+      path.setAttribute('fill-rule', 'evenodd');
+      if (res.mode === 'color') {
+        path.setAttribute('stroke', layer.color);
+        path.setAttribute('stroke-width', '0.65');
+        path.setAttribute('stroke-linejoin', 'round');
+        path.setAttribute('paint-order', 'stroke');
+      }
+      path.setAttribute('d', layer.d);
+      svg.append(path);
+    }
+    dom.vecLayer.replaceChildren(svg);
+
+    // Palette dots in Color mode
+    dom.palettePreview.replaceChildren();
+    if (res.mode === 'color') {
+      for (const hex of res.palette) {
+        const dot = document.createElement('span');
+        dot.className = 'palette-dot';
+        dot.style.background = hex;
+        dot.title = hex;
+        dom.palettePreview.append(dot);
+      }
+    }
+
+    // Optional node inspection overlay
+    dom.nodeLayer.replaceChildren();
+    dom.nodeLayer.setAttribute('viewBox', `0 0 ${res.width} ${res.height}`);
+    if (state.showNodes && res.nodes.length) {
+      const r = Math.max(1.2, Math.min(res.width, res.height) / 220);
+      const sw = Math.max(0.5, r * 0.45);
+      for (const pt of res.nodes.slice(0, 1200)) {
+        if (pt.corner) {
+          const rect = document.createElementNS(svgNS, 'rect');
+          rect.setAttribute('x', (pt.x - r).toFixed(1));
+          rect.setAttribute('y', (pt.y - r).toFixed(1));
+          rect.setAttribute('width', (r * 2).toFixed(1));
+          rect.setAttribute('height', (r * 2).toFixed(1));
+          rect.setAttribute('fill', '#fbfaf6');
+          rect.setAttribute('stroke', '#8c3b32');
+          rect.setAttribute('stroke-width', sw.toFixed(2));
+          dom.nodeLayer.append(rect);
+        } else {
+          const circ = document.createElementNS(svgNS, 'circle');
+          circ.setAttribute('cx', pt.x.toFixed(1));
+          circ.setAttribute('cy', pt.y.toFixed(1));
+          circ.setAttribute('r', (r * 0.9).toFixed(1));
+          circ.setAttribute('fill', '#fbfaf6');
+          circ.setAttribute('stroke', '#2f5241');
+          circ.setAttribute('stroke-width', sw.toFixed(2));
+          dom.nodeLayer.append(circ);
+        }
+      }
+    }
+    applyClipView();
+  }
+
+  function updateStats(res) {
+    const t = messages[activeLang];
+    dom.statPaths.textContent = t.statsPaths.replace('{n}', String(res.pathCount));
+    dom.statNodes.textContent = t.statsNodes.replace('{n}', String(res.nodeCount));
+    dom.statSize.textContent = t.statsSize.replace('{s}', (res.byteSize / 1024).toFixed(1));
+    dom.statTime.textContent = t.statsTime.replace('{ms}', String(res.elapsedMs));
+  }
+
+  function getOutputFileName() {
+    const base = (customFileName || currentSampleId || 'vector').replace(/\.[^.]+$/, '')
+      .replace(/[^a-zA-Z0-9_-]+/g, '-').replace(/^-+|-+$/g, '') || 'vector';
+    return base + '-vector.svg';
+  }
+
+  function loadImageFile(file) {
+    if (!file || !file.type.startsWith('image/')) {
+      showToast(messages[activeLang].imageFailed);
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        customImageBitmap = img;
+        customFileName = file.name || 'image';
+        window.__vectorHasCustomImage = true;
+        zoomIndex = 2;
+        drawSourceToCanvas(img, img.naturalWidth || img.width, img.naturalHeight || img.height);
+        syncControlsUI();
+        runTrace();
+        showToast(messages[activeLang].imageLoaded);
+      };
+      img.onerror = () => showToast(messages[activeLang].imageFailed);
+      img.setAttribute('src', String(reader.result));
+    };
+    reader.onerror = () => showToast(messages[activeLang].imageFailed);
+    reader.readAsDataURL(file);
+  }
+
+  async function copySvg() {
+    if (!lastResult || !lastResult.svg) return;
+    try {
+      await navigator.clipboard.writeText(lastResult.svg);
+      showToast(messages[activeLang].copied);
+    } catch {
+      try {
+        const area = document.createElement('textarea');
+        area.value = lastResult.svg;
+        area.style.position = 'fixed';
+        area.style.opacity = '0';
+        document.body.append(area);
+        area.select();
+        const ok = document.execCommand('copy');
+        area.remove();
+        showToast(ok ? messages[activeLang].copied : messages[activeLang].copyFailed);
+      } catch {
+        showToast(messages[activeLang].copyFailed);
+      }
+    }
+  }
+
+  function downloadSvg() {
+    if (!lastResult || !lastResult.svg) return;
+    const blob = new Blob([lastResult.svg], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.setAttribute('href', url);
+    a.download = getOutputFileName();
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+    showToast(messages[activeLang].downloaded);
+  }
+
+  function buildShareRecipe() {
+    const params = new URLSearchParams();
+    if (!customImageBitmap) params.set('sample', currentSampleId);
+    params.set('mode', state.mode);
+    if (state.mode === 'color') {
+      params.set('colors', String(state.colors));
+      params.set('removeBg', state.removeBg ? '1' : '0');
+    } else {
+      params.set('adaptive', state.adaptive ? '1' : '0');
+      params.set('invert', state.invert ? '1' : '0');
+      if (!state.autoThreshold) params.set('thresh', String(state.threshold));
+    }
+    params.set('smooth', String(state.smoothness));
+    params.set('speckle', String(state.speckle));
+    params.set('corner', String(state.cornerSharpness));
+    const base = location.protocol === 'file:' ? 'https://peterkuo.github.io/svg-trace-vector/' : location.origin + location.pathname;
+    return base + '#' + params.toString();
+  }
+
+  async function shareResult() {
+    const t = messages[activeLang];
+    const url = buildShareRecipe();
+    const summary = lastResult
+      ? `${t.appName} (${RELEASE}) — ${t.statsPaths.replace('{n}', String(lastResult.pathCount))}, ${t.statsNodes.replace('{n}', String(lastResult.nodeCount))}, ${t.statsSize.replace('{s}', (lastResult.byteSize / 1024).toFixed(1))}`
+      : t.appName;
+    const shareText = `${summary}\n${url}`;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: t.shareTitle, text: summary, url });
+        showToast(t.shared);
+        return;
+      }
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+    }
+    try {
+      await navigator.clipboard.writeText(shareText);
+      showToast(t.shareCopied);
+    } catch {
+      showToast(t.copyFailed);
+    }
+  }
+
+  function resetAll() {
+    const snapshot = {
+      state: { ...state },
+      sampleId: currentSampleId,
+      customImg: customImageBitmap,
+      customName: customFileName
+    };
+    state = { ...DEFAULT_PREFS };
+    loadSample('botanical', true);
+    showToast(messages[activeLang].resetDone, {
+      onUndo: () => {
+        state = snapshot.state;
+        currentSampleId = snapshot.sampleId;
+        customImageBitmap = snapshot.customImg;
+        customFileName = snapshot.customName;
+        window.__vectorHasCustomImage = !!customImageBitmap;
+        rebuildSourceFromActive();
+        syncControlsUI();
+      }
+    });
+  }
+
+  // Event Wiring
+  function wireEvents() {
+    dom.help.addEventListener('click', () => dom.dialog.showModal());
+    dom.language.addEventListener('change', () => {
+      const val = dom.language.value;
+      if (val) writeStorage(LANGUAGE_KEY, val);
+      else removeStorage(LANGUAGE_KEY);
+      applyLanguage(val || detectLanguage(navigator.languages, navigator.language));
+    });
+
+    dom.toastUndo.addEventListener('click', () => {
+      const fn = undoCallback;
+      hideToast();
+      if (fn) fn();
+    });
+
+    // View mode tabs
+    for (const btn of [dom.viewSplit, dom.viewVector, dom.viewOriginal, dom.viewOutline]) {
+      btn.addEventListener('click', () => {
+        state.view = btn.dataset.view;
+        syncControlsUI();
+        savePrefs();
+      });
+    }
+
+    // Backdrops
+    for (const btn of [dom.bgChecker, dom.bgLight, dom.bgDark]) {
+      btn.addEventListener('click', () => {
+        state.backdrop = btn.dataset.bg;
+        syncControlsUI();
+        savePrefs();
+      });
+    }
+
+    // Zoom
+    dom.zoomOut.addEventListener('click', () => {
+      if (zoomIndex > 0) { zoomIndex--; syncControlsUI(); }
+    });
+    dom.zoomIn.addEventListener('click', () => {
+      if (zoomIndex < ZOOM_STEPS.length - 1) { zoomIndex++; syncControlsUI(); }
+    });
+    dom.zoomFit.addEventListener('click', () => {
+      zoomIndex = 2;
+      syncControlsUI();
+    });
+
+    // Split slider
+    dom.splitRange.addEventListener('input', applyClipView);
+
+    // Samples & Upload
+    dom.uploadBtn.addEventListener('click', () => dom.fileInput.click());
+    dom.fileInput.addEventListener('change', () => {
+      const file = dom.fileInput.files?.[0];
+      if (file) loadImageFile(file);
+      dom.fileInput.value = '';
+    });
+
+    for (const btn of [dom.sampleBotanical, dom.sampleSketch, dom.sampleBadge, dom.sampleMountain]) {
+      btn.addEventListener('click', () => {
+        zoomIndex = 2;
+        loadSample(btn.dataset.sample, true);
+      });
+    }
+
+    // Drag & Drop on stage
+    let dragDepth = 0;
+    dom.dropZone.addEventListener('dragenter', e => {
+      e.preventDefault();
+      dragDepth++;
+      dom.dropOverlay.hidden = false;
+    });
+    dom.dropZone.addEventListener('dragover', e => e.preventDefault());
+    dom.dropZone.addEventListener('dragleave', () => {
+      dragDepth = Math.max(0, dragDepth - 1);
+      if (!dragDepth) dom.dropOverlay.hidden = true;
+    });
+    dom.dropZone.addEventListener('drop', e => {
+      e.preventDefault();
+      dragDepth = 0;
+      dom.dropOverlay.hidden = true;
+      const file = e.dataTransfer?.files?.[0];
+      if (file) loadImageFile(file);
+    });
+
+    // Clipboard Paste (Ctrl+V / Cmd+V)
+    document.addEventListener('paste', e => {
+      const items = e.clipboardData?.items;
+      if (!items) return;
+      for (const item of items) {
+        if (item.type.startsWith('image/')) {
+          const blob = item.getAsFile();
+          if (blob) loadImageFile(blob);
+          break;
+        }
+      }
+    });
+
+    // Tracing mode
+    for (const btn of [dom.modeMono, dom.modeColor]) {
+      btn.addEventListener('click', () => {
+        state.mode = btn.dataset.mode;
+        syncControlsUI();
+        runTrace();
+      });
+    }
+
+    // Mono controls
+    dom.thresholdSlider.addEventListener('input', () => {
+      state.autoThreshold = false;
+      state.threshold = Number(dom.thresholdSlider.value);
+      dom.thresholdVal.textContent = String(state.threshold);
+      dom.autoThresholdBtn.classList.remove('active');
+      dom.autoThresholdBtn.setAttribute('aria-pressed', 'false');
+      scheduleTrace();
+    });
+    dom.autoThresholdBtn.addEventListener('click', () => {
+      state.autoThreshold = !state.autoThreshold;
+      if (state.autoThreshold) state.adaptive = false;
+      syncControlsUI();
+      runTrace();
+    });
+    dom.adaptiveBtn.addEventListener('click', () => {
+      state.adaptive = !state.adaptive;
+      if (state.adaptive) {
+        state.autoThreshold = false;
+        state.threshold = 128;
+      } else {
+        state.autoThreshold = true;
+      }
+      syncControlsUI();
+      runTrace();
+    });
+    dom.invertBtn.addEventListener('click', () => {
+      state.invert = !state.invert;
+      syncControlsUI();
+      runTrace();
+    });
+    dom.fillColor.addEventListener('input', () => {
+      state.fill = dom.fillColor.value;
+      scheduleTrace();
+    });
+
+    // Color controls
+    dom.colorsSlider.addEventListener('input', () => {
+      state.colors = Number(dom.colorsSlider.value);
+      dom.colorsVal.textContent = String(state.colors);
+      scheduleTrace();
+    });
+    dom.removeBgBtn.addEventListener('click', () => {
+      state.removeBg = !state.removeBg;
+      syncControlsUI();
+      runTrace();
+    });
+
+    // Core sliders
+    dom.smoothSlider.addEventListener('input', () => {
+      state.smoothness = Number(dom.smoothSlider.value);
+      dom.smoothVal.textContent = String(state.smoothness);
+      scheduleTrace();
+    });
+    dom.speckleSlider.addEventListener('input', () => {
+      state.speckle = Number(dom.speckleSlider.value);
+      dom.speckleVal.textContent = String(state.speckle);
+      scheduleTrace();
+    });
+
+    // Advanced
+    dom.cornerSlider.addEventListener('input', () => {
+      state.cornerSharpness = Number(dom.cornerSlider.value);
+      dom.cornerVal.textContent = String(state.cornerSharpness);
+      scheduleTrace();
+    });
+    dom.resolutionSelect.addEventListener('change', () => {
+      state.maxRes = Number(dom.resolutionSelect.value);
+      rebuildSourceFromActive();
+      savePrefs();
+    });
+    dom.showNodesBtn.addEventListener('click', () => {
+      state.showNodes = !state.showNodes;
+      syncControlsUI();
+      runTrace();
+    });
+    dom.precisionBtn.addEventListener('click', () => {
+      state.precision = state.precision === 0 ? 1 : 0;
+      syncControlsUI();
+      runTrace();
+    });
+
+    // Export & actions
+    dom.downloadSvg.addEventListener('click', downloadSvg);
+    dom.copySvg.addEventListener('click', copySvg);
+    dom.shareBtn.addEventListener('click', shareResult);
+    dom.resetBtn.addEventListener('click', resetAll);
+
+    // Keyboard shortcut: ? opens help
+    document.addEventListener('keydown', e => {
+      if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+      if (e.key === '?' && !dom.dialog.open) {
+        e.preventDefault();
+        dom.dialog.showModal();
+      }
+    });
+
+    window.addEventListener('resize', layoutStage);
+    window.addEventListener('error', () => {
+      showToast(messages[activeLang].imageFailed);
+    });
+  }
+
+  // Boot
+  dom.versionCode.textContent = RELEASE;
+  populateLanguages();
+  applyHashRecipe();
+  applyLanguage(resolveLanguage());
+  wireEvents();
+  loadSample(currentSampleId, !location.hash);
+})();
+</script>
+</body>
+</html>

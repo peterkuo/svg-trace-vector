@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#f4f2ec">
+  <meta name="description" content="Convert PNG, JPG logos and sketches into clean, editable SVG paths locally in your browser.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Vector Tracer">
+  <meta property="og:description" content="Pure-frontend bitmap to SVG vectorizer. Trace logos, line art, and sketches into smooth Bezier paths with zero uploads.">
+  <title>Vector Tracer</title>
+  <!-- web:head -->
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/app-192.png">
+  <link rel="apple-touch-icon" href="./icons/app-180.png">
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./version.js"></script>
+  <script defer src="./locales.js"></script>
+  <script defer src="./tracer.js"></script>
+  <script defer src="./samples.js"></script>
+  <script defer src="./app.js"></script>
+  <script defer src="./site.js"></script>
+  <script defer src="./download.js"></script>
+  <script defer src="./versions.js"></script>
+  <!-- /web:head -->
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand-group">
+        <strong id="appTitle" data-text="appName">Vector Tracer</strong>
+        <small id="version" dir="ltr"><span id="versionCode"></span> · Beta <span class="author-credit">by TaiOne</span></small>
+      </div>
+      <div class="topbar-actions">
+        <button id="help" type="button" class="icon-btn" aria-label="Help" aria-haspopup="dialog">?</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <!-- Viewport / Stage -->
+      <section class="stage-pane" aria-label="Preview">
+        <div class="stage-toolbar">
+          <div class="segmented" role="tablist" aria-label="View mode">
+            <button id="viewSplit" type="button" class="seg-btn active" role="tab" aria-selected="true" data-view="split" data-text="viewSplit">Split</button>
+            <button id="viewVector" type="button" class="seg-btn" role="tab" aria-selected="false" data-view="vector" data-text="viewVector">Vector</button>
+            <button id="viewOriginal" type="button" class="seg-btn" role="tab" aria-selected="false" data-view="original" data-text="viewOriginal">Original</button>
+            <button id="viewOutline" type="button" class="seg-btn" role="tab" aria-selected="false" data-view="outline" data-text="viewOutline">Outline</button>
+          </div>
+          <div class="stage-meta-tools">
+            <div class="bg-swatches" role="group" aria-label="Backdrop">
+              <button id="bgChecker" type="button" class="swatch swatch-checker active" data-bg="checker" aria-label="Transparent backdrop" title="Transparent"></button>
+              <button id="bgLight" type="button" class="swatch swatch-light" data-bg="light" aria-label="Light backdrop" title="Light"></button>
+              <button id="bgDark" type="button" class="swatch swatch-dark" data-bg="dark" aria-label="Dark backdrop" title="Dark"></button>
+            </div>
+            <div class="zoom-group" dir="ltr">
+              <button id="zoomOut" type="button" class="mini-btn" aria-label="Zoom out">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>
+              </button>
+              <button id="zoomFit" type="button" class="zoom-readout" aria-label="Fit">100%</button>
+              <button id="zoomIn" type="button" class="mini-btn" aria-label="Zoom in">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div id="dropZone" class="canvas-stage bg-checker" tabindex="0">
+          <div id="stageInner" class="stage-inner">
+            <canvas id="origCanvas" class="stage-layer orig-layer"></canvas>
+            <div id="vecLayer" class="stage-layer vec-layer"></div>
+            <svg id="nodeLayer" class="stage-layer node-layer" hidden></svg>
+            <div id="splitDivider" class="split-divider" aria-hidden="true">
+              <span class="split-handle">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7l-5 5 5 5M15 7l5 5-5 5"/></svg>
+              </span>
+            </div>
+          </div>
+          <input id="splitRange" class="split-range" type="range" min="0" max="100" value="50" aria-label="Compare original and vector">
+          <div id="emptyNotice" class="empty-notice" data-text="emptySvg" hidden>No shapes detected. Adjust Threshold or Invert.</div>
+          <div id="dropOverlay" class="drop-overlay" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0l-5 5m5-5l5 5M4 17v2a1 1 0 001 1h14a1 1 0 001-1v-2"/></svg>
+            <span data-text="dropHint">Drop PNG, JPG or WebP, or paste</span>
+          </div>
+        </div>
+
+        <div class="stage-footer">
+          <div class="stats-row" id="statsRow" dir="ltr">
+            <span id="statPaths">0 paths</span>
+            <span class="dot" aria-hidden="true">·</span>
+            <span id="statNodes">0 nodes</span>
+            <span class="dot" aria-hidden="true">·</span>
+            <span id="statSize">0.0 KB</span>
+            <span class="dot" aria-hidden="true">·</span>
+            <span id="statTime">0 ms</span>
+          </div>
+          <div class="sample-strip">
+            <input id="fileInput" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp,image/svg+xml" hidden>
+            <button id="uploadBtn" type="button" class="sample-chip upload-chip">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4m0 0L8 8m4-4l4 4M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg>
+              <span data-text="upload">Upload</span>
+            </button>
+            <button id="sampleBotanical" type="button" class="sample-chip active" data-sample="botanical" data-text="sampleBotanical">Leaf Mark</button>
+            <button id="sampleSketch" type="button" class="sample-chip" data-sample="sketch" data-text="sampleSketch">Ink Sketch</button>
+            <button id="sampleBadge" type="button" class="sample-chip" data-sample="badge" data-text="sampleBadge">Monogram</button>
+            <button id="sampleMountain" type="button" class="sample-chip" data-sample="mountain" data-text="sampleMountain">Color Sticker</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Controls Panel -->
+      <aside class="control-pane" aria-label="Trace settings">
+        <div class="primary-actions">
+          <button id="downloadSvg" type="button" class="btn-primary">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v12m0 0l-4-4m4 4l4-4M4 18v1a1 1 0 001 1h14a1 1 0 001-1v-1"/></svg>
+            <span data-text="downloadSvg">Download SVG</span>
+          </button>
+          <div class="secondary-actions">
+            <button id="copySvg" type="button" class="btn-secondary">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a1 1 0 01-1-1V5a1 1 0 011-1h9a1 1 0 011 1v1"/></svg>
+              <span data-text="copySvg">Copy SVG</span>
+            </button>
+            <button id="shareBtn" type="button" class="btn-secondary">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12v7a1 1 0 001 1h14a1 1 0 001-1v-7M12 3v12m0-12l-4 4m4-4l4 4"/></svg>
+              <span data-text="shareBtn">Share</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="control-block">
+          <div class="segmented mode-seg" role="tablist" aria-label="Tracing mode">
+            <button id="modeMono" type="button" class="seg-btn active" role="tab" aria-selected="true" data-mode="mono" data-text="modeMono">B&amp;W</button>
+            <button id="modeColor" type="button" class="seg-btn" role="tab" aria-selected="false" data-mode="color" data-text="modeColor">Color</button>
+          </div>
+        </div>
+
+        <div id="monoControls" class="control-block">
+          <div class="slider-group">
+            <div class="slider-head">
+              <label for="thresholdSlider" data-text="threshold">Threshold</label>
+              <output id="thresholdVal" for="thresholdSlider" dir="ltr">128</output>
+            </div>
+            <input id="thresholdSlider" type="range" min="1" max="254" value="128">
+          </div>
+          <div class="toggle-row">
+            <button id="autoThresholdBtn" type="button" class="pill-btn active" aria-pressed="true" data-text="autoThreshold">Auto</button>
+            <button id="adaptiveBtn" type="button" class="pill-btn" aria-pressed="false" data-text="adaptiveThreshold">Photo Sketch</button>
+            <button id="invertBtn" type="button" class="pill-btn" aria-pressed="false" data-text="invert">Invert</button>
+            <label class="color-chip" title="Ink color">
+              <input id="fillColor" type="color" value="#1f2421" aria-label="Ink color">
+            </label>
+          </div>
+        </div>
+
+        <div id="colorControls" class="control-block" hidden>
+          <div class="slider-group">
+            <div class="slider-head">
+              <label for="colorsSlider" data-text="colors">Colors</label>
+              <output id="colorsVal" for="colorsSlider" dir="ltr">4</output>
+            </div>
+            <input id="colorsSlider" type="range" min="2" max="12" value="4">
+          </div>
+          <div class="toggle-row">
+            <button id="removeBgBtn" type="button" class="pill-btn active" aria-pressed="true" data-text="removeBg">Remove bg</button>
+            <div id="palettePreview" class="palette-dots" aria-label="Detected palette"></div>
+          </div>
+        </div>
+
+        <div class="control-block sliders-core">
+          <div class="slider-group">
+            <div class="slider-head">
+              <label for="smoothSlider" data-text="smoothness">Smoothness</label>
+              <output id="smoothVal" for="smoothSlider" dir="ltr">60</output>
+            </div>
+            <input id="smoothSlider" type="range" min="0" max="100" value="60">
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-head">
+              <label for="speckleSlider" data-text="speckle">Noise filter</label>
+              <output id="speckleVal" for="speckleSlider" dir="ltr">20</output>
+            </div>
+            <input id="speckleSlider" type="range" min="0" max="100" value="20">
+          </div>
+        </div>
+
+        <details id="advancedPanel" class="advanced-panel">
+          <summary data-text="advanced">Advanced</summary>
+          <div class="advanced-body">
+            <div class="slider-group">
+              <div class="slider-head">
+                <label for="cornerSlider" data-text="cornerSharpness">Corner sharpness</label>
+                <output id="cornerVal" for="cornerSlider" dir="ltr">55</output>
+              </div>
+              <input id="cornerSlider" type="range" min="0" max="100" value="55">
+            </div>
+            <div class="adv-row">
+              <label for="resolutionSelect" data-text="resolution">Working size</label>
+              <select id="resolutionSelect" dir="ltr">
+                <option value="512">512 px</option>
+                <option value="800" selected>800 px</option>
+                <option value="1200">1200 px</option>
+              </select>
+            </div>
+            <div class="toggle-row">
+              <button id="showNodesBtn" type="button" class="pill-btn" aria-pressed="false" data-text="showNodes">Show nodes</button>
+              <button id="precisionBtn" type="button" class="pill-btn active" aria-pressed="true" data-text="precision">Compact decimals</button>
+            </div>
+          </div>
+        </details>
+
+        <div class="pane-footer">
+          <span class="privacy-note" data-text="privacyBadge">100% local · Nothing uploaded</span>
+          <button id="resetBtn" type="button" class="reset-link" data-text="resetBtn">Reset</button>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <dialog aria-labelledby="guide">
+    <form method="dialog" class="dialog-head">
+      <h2 id="guide" data-text="help">Help</h2>
+      <button id="close" type="submit" aria-label="Close">×</button>
+    </form>
+    <div class="lang-row">
+      <label for="language" data-text="language">Language</label>
+      <select id="language" aria-label="Language"></select>
+    </div>
+    <div class="help-section">
+      <p id="helpTracing" data-rich="helpTracing"></p>
+      <p id="helpCompare" data-rich="helpCompare"></p>
+      <p id="helpShortcuts" data-rich="helpShortcuts"></p>
+      <p id="helpPrivacy" data-rich="helpPrivacy"></p>
+    </div>
+    <!-- web:install -->
+    <button id="update" type="button" data-text="checkUpdate" hidden>Check for updates and install</button>
+    <p data-text="browserUpdates"></p>
+    <span id="updateStatus" role="status"></span>
+    <a id="offline" href="./offline.html" download="svg-trace-vector.html">
+      <span data-text="download">Download offline HTML</span> <small dir="ltr">Ctrl+S · ⌘S</small>
+    </a>
+    <p data-text="downloadHelp"></p>
+    <details id="versions">
+      <summary data-text="pastTitle">Version history</summary>
+      <div class="current-version"><span data-text="pastCurrent">Current version</span> <bdi id="activeVersion" dir="ltr"></bdi></div>
+      <p data-text="pastHint"></p>
+      <p id="versionNotice" role="status" hidden></p>
+      <ul id="pastVersions"></ul>
+      <button id="allVersions" type="button" data-text="pastAll" hidden>Show all versions</button>
+    </details>
+    <h3>iPhone / iPad</h3>
+    <p data-text="installApple"></p>
+    <h3>Android</h3>
+    <p data-text="installAndroid"></p>
+    <!-- /web:install -->
+    <footer>
+      <p data-text="author"></p>
+      <div class="footer-links">
+        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=svg-trace-vector&amp;v=v001&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
+        <a id="exploreMore" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="exploreMore" aria-label="Explore more apps by TaiOne (opens in a new tab)">Explore more apps by TaiOne ↗</a>
+        <a href="./LICENSE" dir="ltr">© 2026 TaiOne · MIT License</a>
+      </div>
+    </footer>
+  </dialog>
+
+  <div id="toast" popover="manual" role="status" aria-live="polite">
+    <span id="toastMsg"></span>
+    <button id="toastUndo" type="button" class="toast-undo" data-text="undo" hidden>Undo</button>
+  </div>
+</body>
+</html>
