@@ -1035,3 +1035,9 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.82rem; }
     scroll-behavior: auto !important;
   }
 }
+
+/* Preserve compact visuals while reserving a 44px touch target. */
+.bg-swatches { gap: 2px; }
+.swatch { position: relative; margin: 8px; }
+.swatch::after { content: ""; position: absolute; inset: calc(50% - 22px); }
+@media (max-width: 820px) { .swatch { margin: 9px; } }
