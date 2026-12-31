@@ -92,7 +92,8 @@ const messages = {
     "helpShortcuts": "Paste an image anytime with **Ctrl+V / ⌘V**. Save an offline copy with **Ctrl+S / ⌘S**. Press **?** for help or **Esc** to close.",
     "helpPrivacy": "**Everything stays on your device.** Images are traced in your browser with pure JavaScript and never uploaded. Large photos are safely downscaled for mobile stability.",
     "exploreMore": "Explore more apps by TaiOne ↗",
-    "exploreMoreLabel": "Explore more apps by TaiOne (opens in a new tab)"
+    "exploreMoreLabel": "Explore more apps by TaiOne (opens in a new tab)",
+    "shareApp": "Share this app"
   },
   "zh-TW": {
     "name": "繁體中文",
@@ -185,7 +186,8 @@ const messages = {
     "helpShortcuts": "隨時可按 **Ctrl+V / ⌘V** 貼上圖片、**Ctrl+S / ⌘S** 下載離線版、**?** 開啟說明、**Esc** 關閉視窗。",
     "helpPrivacy": "**所有運算皆在你的裝置完成。** 圖片只用純 JavaScript 在瀏覽器內追蹤，絕不上傳。超大照片會自動安全縮放，確保手機流暢不當機。",
     "exploreMore": "查看 TaiOne 的其他應用程式 ↗",
-    "exploreMoreLabel": "查看 TaiOne 的其他應用程式（另開分頁）"
+    "exploreMoreLabel": "查看 TaiOne 的其他應用程式（另開分頁）",
+    "shareApp": "分享這個 App"
   },
   "zh-CN": {
     "name": "简体中文",
@@ -278,7 +280,8 @@ const messages = {
     "helpShortcuts": "随时按 **Ctrl+V / ⌘V** 粘贴图片，**Ctrl+S / ⌘S** 下载离线版，**?** 打开说明，**Esc** 关闭。",
     "helpPrivacy": "**全部在本地完成。** 图片由纯 JavaScript 处理，绝不上传。大图会自动缩放以保障手机流畅。",
     "exploreMore": "查看 TaiOne 的其他应用 ↗",
-    "exploreMoreLabel": "查看 TaiOne 的其他应用（在新标签页中打开）"
+    "exploreMoreLabel": "查看 TaiOne 的其他应用（在新标签页中打开）",
+    "shareApp": "分享这个 App"
   },
   "ja": {
     "name": "日本語",
@@ -371,7 +374,8 @@ const messages = {
     "helpShortcuts": "**Ctrl+V / ⌘V** で画像貼り付け、**Ctrl+S / ⌘S** でオフライン保存、**?** でヘルプ、**Esc** で閉じます。",
     "helpPrivacy": "**画像は端末内だけで処理されます。** サーバーには送信されません。大きな画像は自動で安全に縮小されます。",
     "exploreMore": "TaiOne のほかのアプリを見る ↗",
-    "exploreMoreLabel": "TaiOne のほかのアプリを見る（新しいタブ）"
+    "exploreMoreLabel": "TaiOne のほかのアプリを見る（新しいタブ）",
+    "shareApp": "このアプリを共有"
   },
   "ko": {
     "name": "한국어",
@@ -464,7 +468,8 @@ const messages = {
     "helpShortcuts": "**Ctrl+V / ⌘V** 붙여넣기, **Ctrl+S / ⌘S** 오프라인 저장, **?** 도움말, **Esc** 닫기.",
     "helpPrivacy": "**모든 처리는 기기 안에서만 이루어집니다.** 이미지는 절대 업로드되지 않으며 큰 사진은 안전하게 축소됩니다.",
     "exploreMore": "TaiOne의 다른 앱 보기 ↗",
-    "exploreMoreLabel": "TaiOne의 다른 앱 보기 (새 탭)"
+    "exploreMoreLabel": "TaiOne의 다른 앱 보기 (새 탭)",
+    "shareApp": "이 앱 공유하기"
   },
   "es": {
     "name": "Español",
@@ -557,7 +562,8 @@ const messages = {
     "helpShortcuts": "**Ctrl+V / ⌘V** pega una imagen, **Ctrl+S / ⌘S** guarda copia offline, **?** ayuda y **Esc** cierra.",
     "helpPrivacy": "**Todo ocurre en tu dispositivo.** Ninguna imagen se sube a servidores. Las fotos grandes se escalan automáticamente.",
     "exploreMore": "Más apps de TaiOne ↗",
-    "exploreMoreLabel": "Más apps de TaiOne (se abre en otra pestaña)"
+    "exploreMoreLabel": "Más apps de TaiOne (se abre en otra pestaña)",
+    "shareApp": "Compartir esta app"
   },
   "pt": {
     "name": "Português",
@@ -650,7 +656,8 @@ const messages = {
     "helpShortcuts": "**Ctrl+V / ⌘V** cola imagens, **Ctrl+S / ⌘S** salva offline, **?** ajuda e **Esc** fecha.",
     "helpPrivacy": "**Tudo fica no seu dispositivo.** As imagens nunca são enviadas.",
     "exploreMore": "Mais apps de TaiOne ↗",
-    "exploreMoreLabel": "Mais apps de TaiOne (nova aba)"
+    "exploreMoreLabel": "Mais apps de TaiOne (nova aba)",
+    "shareApp": "Compartilhar este app"
   },
   "fr": {
     "name": "Français",
@@ -743,7 +750,8 @@ const messages = {
     "helpShortcuts": "**Ctrl+V / ⌘V** colle une image, **Ctrl+S / ⌘S** sauve hors ligne, **?** aide et **Esc** ferme.",
     "helpPrivacy": "**Tout reste sur votre appareil.** Aucune image n’est envoyée en ligne.",
     "exploreMore": "Autres apps de TaiOne ↗",
-    "exploreMoreLabel": "Autres apps de TaiOne (nouvel onglet)"
+    "exploreMoreLabel": "Autres apps de TaiOne (nouvel onglet)",
+    "shareApp": "Partager cette app"
   },
   "de": {
     "name": "Deutsch",
@@ -836,7 +844,8 @@ const messages = {
     "helpShortcuts": "**Strg+V / ⌘V** fügt Bilder ein, **Strg+S / ⌘S** speichert offline, **?** Hilfe, **Esc** schließen.",
     "helpPrivacy": "**Alles bleibt auf deinem Gerät.** Bilder werden niemals hochgeladen.",
     "exploreMore": "Weitere Apps von TaiOne ↗",
-    "exploreMoreLabel": "Weitere Apps von TaiOne (neuer Tab)"
+    "exploreMoreLabel": "Weitere Apps von TaiOne (neuer Tab)",
+    "shareApp": "Diese App teilen"
   },
   "it": {
     "name": "Italiano",
@@ -929,7 +938,8 @@ const messages = {
     "helpShortcuts": "**Ctrl+V / ⌘V** incolla, **Ctrl+S / ⌘S** salva offline, **?** guida, **Esc** chiude.",
     "helpPrivacy": "**Tutto resta sul dispositivo.** Nessuna immagine viene caricata.",
     "exploreMore": "Altre app di TaiOne ↗",
-    "exploreMoreLabel": "Altre app di TaiOne (nuova scheda)"
+    "exploreMoreLabel": "Altre app di TaiOne (nuova scheda)",
+    "shareApp": "Condividi questa app"
   },
   "ru": {
     "name": "Русский",
@@ -1022,7 +1032,8 @@ const messages = {
     "helpShortcuts": "**Ctrl+V / ⌘V** — вставка, **Ctrl+S / ⌘S** — офлайн-копия, **?** — справка, **Esc** — закрыть.",
     "helpPrivacy": "**Всё остаётся на устройстве.** Изображения не отправляются на сервер.",
     "exploreMore": "Другие приложения TaiOne ↗",
-    "exploreMoreLabel": "Другие приложения TaiOne (новая вкладка)"
+    "exploreMoreLabel": "Другие приложения TaiOne (новая вкладка)",
+    "shareApp": "Поделиться приложением"
   },
   "tr": {
     "name": "Türkçe",
@@ -1115,7 +1126,8 @@ const messages = {
     "helpShortcuts": "**Ctrl+V / ⌘V** yapıştırır, **Ctrl+S / ⌘S** çevrimdışı kaydeder, **?** yardım, **Esc** kapatır.",
     "helpPrivacy": "**Her şey cihazınızda kalır.** Görseller asla sunucuya gönderilmez.",
     "exploreMore": "TaiOne’ın diğer uygulamaları ↗",
-    "exploreMoreLabel": "TaiOne’ın diğer uygulamaları (yeni sekme)"
+    "exploreMoreLabel": "TaiOne’ın diğer uygulamaları (yeni sekme)",
+    "shareApp": "Bu uygulamayı paylaş"
   },
   "ar": {
     "name": "العربية",
@@ -1208,7 +1220,8 @@ const messages = {
     "helpShortcuts": "**Ctrl+V / ⌘V** للصق، **Ctrl+S / ⌘S** لحفظ نسخة دون اتصال، **?** للمساعدة، **Esc** للإغلاق.",
     "helpPrivacy": "**كل شيء يبقى على جهازك.** لا يتم رفع أي صورة مطلقًا.",
     "exploreMore": "تطبيقات أخرى من TaiOne ↗",
-    "exploreMoreLabel": "تطبيقات أخرى من TaiOne (علامة تبويب جديدة)"
+    "exploreMoreLabel": "تطبيقات أخرى من TaiOne (علامة تبويب جديدة)",
+    "shareApp": "شارك هذا التطبيق"
   },
   "hi": {
     "name": "हिन्दी",
@@ -1301,7 +1314,8 @@ const messages = {
     "helpShortcuts": "**Ctrl+V / ⌘V** पेस्ट, **Ctrl+S / ⌘S** ऑफ़लाइन सहेजें, **?** मदद, **Esc** बंद करें।",
     "helpPrivacy": "**सब कुछ आपके डिवाइस पर रहता है।** कोई भी छवि अपलोड नहीं होती।",
     "exploreMore": "TaiOne के अन्य ऐप देखें ↗",
-    "exploreMoreLabel": "TaiOne के अन्य ऐप देखें (नया टैब)"
+    "exploreMoreLabel": "TaiOne के अन्य ऐप देखें (नया टैब)",
+    "shareApp": "यह ऐप शेयर करें"
   },
   "bn": {
     "name": "বাংলা",
@@ -1394,7 +1408,8 @@ const messages = {
     "helpShortcuts": "**Ctrl+V / ⌘V** পেস্ট, **Ctrl+S / ⌘S** অফলাইন সংরক্ষণ, **?** সাহায্য, **Esc** বন্ধ।",
     "helpPrivacy": "**সবকিছু আপনার ডিভাইসেই থাকে।** কোনো ছবি আপলোড হয় না।",
     "exploreMore": "TaiOne-এর আরও অ্যাপ দেখুন ↗",
-    "exploreMoreLabel": "TaiOne-এর আরও অ্যাপ দেখুন (নতুন ট্যাব)"
+    "exploreMoreLabel": "TaiOne-এর আরও অ্যাপ দেখুন (নতুন ট্যাব)",
+    "shareApp": "এই অ্যাপটি শেয়ার করুন"
   },
   "id": {
     "name": "Bahasa Indonesia",
@@ -1487,7 +1502,8 @@ const messages = {
     "helpShortcuts": "**Ctrl+V / ⌘V** tempel, **Ctrl+S / ⌘S** simpan offline, **?** bantuan, **Esc** tutup.",
     "helpPrivacy": "**Semua diproses di perangkat Anda.** Gambar tidak pernah diunggah.",
     "exploreMore": "Aplikasi TaiOne lainnya ↗",
-    "exploreMoreLabel": "Aplikasi TaiOne lainnya (tab baru)"
+    "exploreMoreLabel": "Aplikasi TaiOne lainnya (tab baru)",
+    "shareApp": "Bagikan aplikasi ini"
   },
   "vi": {
     "name": "Tiếng Việt",
@@ -1580,7 +1596,8 @@ const messages = {
     "helpShortcuts": "**Ctrl+V / ⌘V** dán ảnh, **Ctrl+S / ⌘S** lưu ngoại tuyến, **?** hướng dẫn, **Esc** đóng.",
     "helpPrivacy": "**Mọi thứ ở lại trên thiết bị.** Ảnh không bao giờ bị tải lên.",
     "exploreMore": "Xem thêm ứng dụng của TaiOne ↗",
-    "exploreMoreLabel": "Xem thêm ứng dụng của TaiOne (thẻ mới)"
+    "exploreMoreLabel": "Xem thêm ứng dụng của TaiOne (thẻ mới)",
+    "shareApp": "Chia sẻ ứng dụng này"
   },
   "th": {
     "name": "ไทย",
@@ -1673,7 +1690,8 @@ const messages = {
     "helpShortcuts": "**Ctrl+V / ⌘V** วางภาพ, **Ctrl+S / ⌘S** บันทึกออฟไลน์, **?** ช่วยเหลือ, **Esc** ปิด",
     "helpPrivacy": "**ทุกอย่างอยู่บนเครื่องของคุณ** ไม่มีการอัปโหลดรูปภาพ",
     "exploreMore": "ดูแอปอื่นของ TaiOne ↗",
-    "exploreMoreLabel": "ดูแอปอื่นของ TaiOne (แท็บใหม่)"
+    "exploreMoreLabel": "ดูแอปอื่นของ TaiOne (แท็บใหม่)",
+    "shareApp": "แชร์แอปนี้"
   }
 };
 
